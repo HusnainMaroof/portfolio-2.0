@@ -1181,12 +1181,28 @@ const AvatarInteractions = () => {
 
             if (event.pointerType === 'mouse') return;
 
+            // Phones: a tap is how visitors use the page (swiping the
+            // screenshots, opening a link), not a request for commentary.
+            // Reacting to it put a bubble over the very thing being tapped.
+            // On phones Onee talks only when tapped itself.
+            if (window.innerWidth < MOBILE_BREAKPOINT) return;
+
             const found = findAvatarTrigger(event.target);
 
             if (found) activate(found.element, found.trigger);
         };
 
         const onFocusIn = (event: FocusEvent) => {
+            // A tap on a button or link also focuses it. On phones only
+            // keyboard focus counts, for the same reason as taps above.
+            if (
+                window.innerWidth < MOBILE_BREAKPOINT &&
+                !(event.target instanceof Element &&
+                    event.target.matches(':focus-visible'))
+            ) {
+                return;
+            }
+
             const found = findAvatarTrigger(event.target);
 
             if (found) activate(found.element, found.trigger);

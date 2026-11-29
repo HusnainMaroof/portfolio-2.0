@@ -285,8 +285,11 @@ html[data-theme='light'] .group:hover .hero-portrait {
         top: 0;
         display: flex;
         flex-direction: column;
+        /* dvh, not svh: on phones the address bar hides as you scroll and
+           the screen grows; an svh stage then left a dark band under it. */
         height: 100vh;
         height: 100svh;
+        height: 100dvh;
         overflow: hidden;
     }
 
