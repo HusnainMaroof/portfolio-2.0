@@ -188,12 +188,18 @@ export const PROJECTS: IProject[] = [
             'Next.js',
             'React',
             'TypeScript',
+            'Express',
+            'Prisma',
+            'PostgreSQL (Neon)',
+            'Zod',
             'Tailwind CSS',
             'GSAP',
             'Redux',
-            'Cloudinary',
             'Leaflet / Map',
-            'REST API',
+            'Cloudinary',
+            'Resend',
+            'Sentry',
+            'GitHub Actions',
         ],
         thumbnail: '/projects/images/crispies-1.avif',
         longThumbnail: '/projects/images/crispies-7.avif',
@@ -251,10 +257,15 @@ export const PROJECTS: IProject[] = [
             'Next.js',
             'React',
             'TypeScript',
+            'NestJS',
+            'Fastify',
+            'Prisma',
+            'PostgreSQL',
+            'JWT',
             'Tailwind CSS',
             'Framer Motion',
             'Cloudinary',
-            'REST API',
+            'GitHub Actions',
         ],
         thumbnail: '/projects/images/tijartt-1.avif',
         longThumbnail: '/projects/images/tijartt-7.avif',
@@ -476,13 +487,14 @@ export const PROJECTS: IProject[] = [
 
 export const MY_EXPERIENCE = [
     {
-        title: 'Full Stack Developer (MERN Stack)',
+        title: 'Full Stack Developer',
         company: 'Freelance',
         duration: 'Nov 2025 - Present',
         highlights: [
-            'Sole developer for Crispies (crispiesuk.com), a halal burger and chicken brand with 10+ London locations: design, frontend, backend, integrations and deployment.',
-            'Built click-and-collect ordering on a custom REST API, a store locator with live open/closed status and a Leaflet map, and an Instagram/TikTok feed.',
-            'Built the Rafin Solutions marketing site from reusable Next.js and Tailwind CSS components.',
+            'Sole engineer for Crispies (crispiesuk.com), a halal burger and chicken brand with 10+ London branches: designed the architecture and built the storefront, the staff admin and the REST API behind both (Next.js, Express, Prisma, PostgreSQL).',
+            'Built click-and-collect ordering with server-side prices and order emails, branch search with postcode lookup and live open/closed status on a map, and a staff admin with branch-scoped roles.',
+            'Made the API production ready: validation, rate limits, security headers, structured logs, Sentry and CI deploys on GitHub Actions; up to 40% faster pages.',
+            'Built the Rafin Solutions marketing site, plus exam, booking, school and React Native apps for private clients.',
         ],
     },
     {
@@ -490,8 +502,10 @@ export const MY_EXPERIENCE = [
         company: 'Paymit',
         duration: 'Jan 2025 - Nov 2025',
         highlights: [
-            'Built Node.js REST APIs for transfer, quote and customer flows and cut response time on the core transfer endpoints.',
-            'Built the customer web app in React, TypeScript and Tailwind CSS with secure multi-step transfer flows on mobile, tablet and desktop.',
+            'Built Node.js REST APIs for quotes, transfers and customer accounts and cut the core transfer endpoint from about 9 seconds to under 7.',
+            'Moved payouts to an asynchronous queue with timeouts, so a slow payout no longer blocks the request, and added rate limiting.',
+            'Built the customer web app in React and TypeScript, and the React Native mobile app shipped to the App Store and Google Play.',
+            'Built an AI support chatbot with the Vercel AI SDK, plus serverless functions on AWS Lambda and API Gateway with documents in S3.',
         ],
     },
     {
@@ -499,42 +513,125 @@ export const MY_EXPERIENCE = [
         company: 'TangoPay',
         duration: 'Dec 2023 - Jan 2025',
         highlights: [
-            'Built and maintained product features for a fintech payments product in React, Next.js, TypeScript and Tailwind CSS.',
-            'Turned designs into responsive components and connected them to backend REST APIs.',
+            'Built the transaction history page and 16 merchant screens in React, Next.js, TypeScript and Tailwind CSS.',
+            'Built an AI support chatbot with the Vercel AI SDK so users get quick answers to payment questions.',
+            'Tested merchant onboarding and dashboards before each release, and worked on the Ruby on Rails backend.',
         ],
     },
 ];
 
-export const OPEN_SOURCE = [
+export type OpenSourceGroup = 'merged' | 'review' | 'own';
+
+export const OPEN_SOURCE_GROUPS: Record<OpenSourceGroup, string> = {
+    merged: 'Merged',
+    review: 'In review',
+    own: 'Built',
+};
+
+export const OPEN_SOURCE: {
+    project: string;
+    repo: string;
+    href: string;
+    status: string;
+    summary: string;
+    group: OpenSourceGroup;
+}[] = [
+    {
+        project: 'Moyasar React Native SDK',
+        repo: 'moyasar/moyasar-react-native',
+        href: 'https://github.com/moyasar/moyasar-react-native/pull/49',
+        status: 'Merged',
+        group: 'merged',
+        summary:
+            'The pay buttons kept showing the first amount after it changed ($10.00 shown while $15.00 was charged). Fixed it and added the first view tests in the repo.',
+    },
     {
         project: 'Cezar',
         repo: 'open-mercato/cezar',
-        href: 'https://github.com/open-mercato/cezar/pulls?q=is%3Apr+author%3AHusnainMaroof',
-        status: '4 pull requests, 1 merged',
+        href: 'https://github.com/open-mercato/cezar/pull/1952',
+        status: '1 merged, 3 in review',
+        group: 'merged',
         summary:
-            'Fixed a Graph tab crash on parallel outcome edges (merged), the Automations agent-time stats, and cancelled runs that stayed active.',
+            'Fixed a crash that took down the workflow Graph tab when several outcomes led to the same node, with a fallback layout so it can never break the page.',
+    },
+    {
+        project: 'rea',
+        repo: 'morluto/rea',
+        href: 'https://github.com/morluto/rea/pull/9393',
+        status: 'Merged',
+        group: 'merged',
+        summary:
+            'Made Windows file paths consistent across the CLI and the MCP server, and added the Windows test to CI.',
+    },
+    {
+        project: 'ContextGit',
+        repo: 'Prof-bilal/ContextGit',
+        href: 'https://github.com/Prof-bilal/ContextGit/pull/7',
+        status: 'Merged',
+        group: 'merged',
+        summary:
+            'Moved the desktop AI agent workbench into the browser: live terminals over WebSockets, a project file bridge and speech input.',
     },
     {
         project: 'Paperclip',
         repo: 'paperclipai/paperclip',
         href: 'https://github.com/paperclipai/paperclip/pull/20633',
-        status: 'Pull request under review',
+        status: 'In review',
+        group: 'review',
         summary:
-            'Review stages could save agents that do not exist. The API now rejects them with a clear 422 error, with tests and docs.',
+            'The API now rejects review steps that name an agent that does not exist with a clear 422, instead of letting the issue stall later.',
+    },
+    {
+        project: 'Evidence',
+        repo: 'evidence-dev/evidence',
+        href: 'https://github.com/evidence-dev/evidence/pull/3381',
+        status: '2 pull requests in review',
+        group: 'review',
+        summary:
+            'BigQuery date filters now work on TIMESTAMP and DATETIME columns, and a CLI hang on large ClickHouse responses is fixed.',
+    },
+    {
+        project: 'Salla theme',
+        repo: 'SallaApp/theme-raed-react',
+        href: 'https://github.com/SallaApp/theme-raed-react/pull/100',
+        status: 'In review',
+        group: 'review',
+        summary:
+            'Cut the chunk every page loads from 160 kB to 8.5 kB gzip by fixing the Vite code-splitting rules.',
+    },
+    {
+        project: 'Zid vitrin CLI',
+        repo: 'zidsa/vitrin-cli',
+        href: 'https://github.com/zidsa/vitrin-cli/pull/12',
+        status: 'In review',
+        group: 'review',
+        summary:
+            'Fixed a regex that hung the CLI at 100% CPU on bad input (exponential backtracking) with a one-line change.',
     },
     {
         project: 'Quran.com',
         repo: 'quran/quran.com-frontend-next',
         href: 'https://github.com/quran/quran.com-frontend-next/pull/3366',
-        status: 'Pull requests under review',
+        status: 'In review',
+        group: 'review',
         summary:
-            'Fixed bugs in the official Next.js frontend, including the end-of-surah Continue Reading button that now wraps from An-Nas to Al-Fatiha.',
+            'The Continue Reading button at the end of the last surah now goes back to Al-Fatiha, with unit tests.',
+    },
+    {
+        project: 'Smurf',
+        repo: 'HusnainMaroof/smurf',
+        href: 'https://github.com/HusnainMaroof/smurf',
+        status: 'Creator',
+        group: 'own',
+        summary:
+            'AI dev team orchestrator: a senior model plans tasks and coding agents do them in parallel, each in its own git worktree; every change is tested and reviewed before it is accepted.',
     },
     {
         project: 'RepoSpine',
         repo: 'HusnainMaroof/RepoSpine',
         href: 'https://github.com/HusnainMaroof/RepoSpine',
         status: 'Co-developer',
+        group: 'own',
         summary:
             'Local-first codebase context engine for coding agents, with a CLI, MCP server, VS Code extension and SDK.',
     },
@@ -543,6 +640,7 @@ export const OPEN_SOURCE = [
         repo: 'warden.blog',
         href: 'https://warden.blog',
         status: 'Co-founder',
+        group: 'own',
         summary:
             'Open source fail-closed sandbox for MCP servers, limited to allowed files, hosts and environment variables.',
     },

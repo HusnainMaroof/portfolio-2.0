@@ -13,11 +13,11 @@
 
 ## About
 
-I'm a full-stack developer focused on building fast, polished web experiences, from pixel-level scroll animation to production-grade data-driven apps.
+Full-stack engineer with 3 years of paid work and 22+ apps delivered. I ship TypeScript products end to end: React and Next.js on the front, Node.js, NestJS, Express and PostgreSQL behind them.
 
-My approach focuses on creating scalable, high-performing solutions tailored to both user needs and business objectives. By prioritizing performance, accessibility, and responsiveness, I aim to deliver experiences that engage users and drive results.
+Two years on money products at Paymit (UK international transfers) and TangoPay (payments), where amounts must be right and customer data is sensitive. Now the only engineer behind the storefront, staff admin and API of Crispies, a London food brand with 10+ branches.
 
-I build fast, reliable web and mobile products, from the first line of code to something real users depend on.
+Merged fixes into the Moyasar payments SDK, Cezar and rea, with more in review at Paperclip and Evidence; each passed maintainer review with a regression test. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.
 
 ---
 
@@ -25,9 +25,21 @@ I build fast, reliable web and mobile products, from the first line of code to s
 
 | Role | Company | Duration |
 | --- | --- | --- |
-| Full Stack Developer (MERN Stack) | Freelance | Nov 2025 - Present |
+| Full Stack Developer | Freelance | Nov 2025 - Present |
 | Full Stack & Backend Developer | Paymit | Jan 2025 - Nov 2025 |
-| Frontend Engineer | TangoPay | Jul 2024 - Jan 2025 |
+| Frontend Engineer | TangoPay | Dec 2023 - Jan 2025 |
+
+The highlights for each role live in `src/lib/data.ts` (MY_EXPERIENCE) and show on /resume.
+
+---
+
+## Open Source
+
+**Merged:** Moyasar React Native SDK (PR 49), Cezar (PR 1952, 3 more in review), rea (PR 9393), ContextGit (PR 7)
+
+**In review:** Paperclip (PR 20633), Evidence (PRs 3381 and 3382), Salla theme (PR 100), Zid vitrin CLI (PR 12), Quran.com (PR 3366)
+
+**Built:** Smurf (creator), RepoSpine (co-developer), Warden (co-founder)
 
 ---
 
@@ -143,13 +155,19 @@ Web application for taking and managing exams online.
 
 ## Tech Stack
 
-**Frontend:** HTML, CSS, JavaScript, TypeScript, React, Next.js, Redux, Tailwind CSS, GSAP, Framer Motion, Sass, Bootstrap
+**Languages:** TypeScript, JavaScript, SQL
 
-**Backend:** Node.js, NestJS, Express.js
+**Frontend:** React, Next.js (App Router), React Native, Expo, Tailwind CSS, Redux, Zustand, TanStack Table, GSAP, Framer Motion
 
-**Database:** MySQL, PostgreSQL, MongoDB, Prisma, Supabase
+**Backend:** Node.js, Express, NestJS, Fastify, Ruby on Rails, REST APIs, Zod, JWT and cookie auth, role-based access, WebSockets
 
-**Tools:** Git, Docker, AWS
+**Data:** PostgreSQL (Neon and Supabase), Prisma, MySQL, MongoDB, Redis, SQLite
+
+**Cloud and delivery:** AWS (Lambda, API Gateway, S3), Docker, Vercel, Render, GitHub Actions, Sentry, Cloudinary
+
+**AI:** Claude Code, MCP servers, multi-agent orchestration, AI chatbots, Vercel AI SDK, OpenAI API
+
+**Testing:** Vitest, Jest, React Native Testing Library, test-first bug fixes
 
 ---
 

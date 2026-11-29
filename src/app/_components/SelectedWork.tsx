@@ -154,7 +154,10 @@ const SelectedWork = () => {
                         i - 1,
                     ).to(
                         panels[i - 1],
-                        { scale: 0.94, opacity: 0.35, duration: 1 },
+                        // Fades out early in the slide (to a faint 6%), so the
+                        // outgoing project's text never sits readable under the
+                        // incoming one; on a narrow phone it read as overlap.
+                        { scale: 0.92, opacity: 0.06, duration: 0.6, ease: 'power2.out' },
                         i - 1,
                     );
                 });

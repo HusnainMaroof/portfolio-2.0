@@ -268,7 +268,7 @@ const Banner = () => {
                         variants={portrait}
                         data-avatar="portrait"
                         data-avatar-label={HERO.name.roman}
-                        className="hero-portrait relative w-[min(92vw,620px,62svh)] lg:w-[clamp(620px,40vw,680px)] [mask-image:linear-gradient(to_bottom,black_55%,transparent_92%)]"
+                        className="hero-portrait relative w-[min(92vw,620px,62svh,calc(100svh-420px))] lg:w-[clamp(620px,40vw,680px)] [mask-image:linear-gradient(to_bottom,black_55%,transparent_92%)]"
                     >
                         {/* LCP, no-JS and fallback layer. The particle canvas samples this exact image. */}
                         <div ref={imageLayerRef}>
@@ -341,7 +341,8 @@ const Banner = () => {
                     </motion.p>
 
                     {/* Tablet and phone: stats under the tagline. */}
-                    <Stats className="mt-6 flex flex-col items-center gap-4 text-center lg:hidden" />                </motion.div>
+                    <Stats className="mt-4 flex flex-col items-center gap-3 text-center lg:hidden" />
+                </motion.div>
             </section>
         </MotionConfig>
     );

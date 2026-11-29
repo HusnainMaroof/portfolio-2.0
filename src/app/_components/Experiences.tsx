@@ -1,6 +1,11 @@
 'use client';
 import SectionTitle from '@/components/SectionTitle';
-import { MY_EXPERIENCE, OPEN_SOURCE } from '@/lib/data';
+import {
+    MY_EXPERIENCE,
+    OPEN_SOURCE,
+    OPEN_SOURCE_GROUPS,
+    type OpenSourceGroup,
+} from '@/lib/data';
 import { revealOnEnter } from '@/lib/motion';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
@@ -74,7 +79,7 @@ const Experiences = () => {
                         className="experience-item"
                         data-avatar="experience"
                         data-avatar-label="Open Source"
-                        data-avatar-detail="Cezar, Paperclip, Quran.com"
+                        data-avatar-detail="Moyasar, Cezar, rea"
                     >
                         <p
                             data-reveal=""
@@ -88,37 +93,63 @@ const Experiences = () => {
                         >
                             Open Source
                         </p>
-                        {/* Each entry reads as a link: a card-like hover
-                            surface and an arrow that nudges toward the repo. */}
-                        <ul className="mt-4 grid max-w-3xl gap-2">
-                            {OPEN_SOURCE.map((item) => (
-                                <li data-reveal="" key={item.project}>
-                                    <a
-                                        href={item.href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="group -mx-3 block rounded-xl px-3 py-2.5 transition-colors duration-300 hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                        <p className="flex flex-wrap items-baseline gap-x-2 text-lg text-foreground">
-                                            <span className="transition-colors duration-300 group-hover:text-primary">
-                                                {item.project}
-                                            </span>
-                                            <span className="text-sm text-muted-foreground">
-                                                {item.repo} · {item.status}
-                                            </span>
-                                            <ArrowUpRight
-                                                aria-hidden
-                                                size={14}
-                                                className="self-center text-muted-foreground transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
-                                            />
-                                        </p>
-                                        <p className="text-base text-muted-foreground">
-                                            {item.summary}
-                                        </p>
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
+                        {/* Grouped: merged work first, then in review, then
+                            projects built. Each entry reads as a link: a
+                            card-like hover surface and an arrow that nudges
+                            toward the repo. */}
+                        {(
+                            Object.keys(OPEN_SOURCE_GROUPS) as OpenSourceGroup[]
+                        ).map((group) => (
+                            <div
+                                key={group}
+                                className="mt-6 max-w-3xl first-of-type:mt-4"
+                            >
+                                <p
+                                    data-reveal=""
+                                    className="mb-1 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-muted-foreground"
+                                >
+                                    {group === 'merged' && (
+                                        <span
+                                            aria-hidden
+                                            className="size-1.5 rounded-full bg-primary"
+                                        />
+                                    )}
+                                    {OPEN_SOURCE_GROUPS[group]}
+                                </p>
+                                <ul className="grid gap-1">
+                                    {OPEN_SOURCE.filter(
+                                        (item) => item.group === group,
+                                    ).map((item) => (
+                                        <li data-reveal="" key={item.project}>
+                                            <a
+                                                href={item.href}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="group -mx-3 block rounded-xl px-3 py-2.5 transition-colors duration-300 hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            >
+                                                <p className="flex flex-wrap items-baseline gap-x-2 text-lg text-foreground">
+                                                    <span className="transition-colors duration-300 group-hover:text-primary">
+                                                        {item.project}
+                                                    </span>
+                                                    <span className="text-sm text-muted-foreground">
+                                                        {item.repo} ·{' '}
+                                                        {item.status}
+                                                    </span>
+                                                    <ArrowUpRight
+                                                        aria-hidden
+                                                        size={14}
+                                                        className="self-center text-muted-foreground transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+                                                    />
+                                                </p>
+                                                <p className="text-base text-muted-foreground">
+                                                    {item.summary}
+                                                </p>
+                                            </a>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
                     </div>
                 </div>
             </div>

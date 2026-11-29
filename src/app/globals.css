@@ -153,7 +153,7 @@
        phones get a wider relative container and it steps back to the original
        80% once there is room for it. */
     .page-container {
-        @apply mx-auto w-full max-w-[88%] md:max-w-[80%];
+        @apply mx-auto w-full max-w-[88%] md:max-w-[80%] min-[2200px]:max-w-[1600px];
     }
 
     .no-scrollbar {
@@ -481,5 +481,13 @@ html[data-theme='light'] #avatar-assistant-panel {
 @media (prefers-reduced-motion: reduce) {
     .animate-note-pin {
         animation: none;
+    }
+}
+
+/* Very large screens (2K and up): the layout stays centred at 1600px and
+   everything sized in rem grows a step, so text is not tiny on a 27" screen. */
+@media (min-width: 2200px) {
+    html {
+        font-size: 112.5%;
     }
 }

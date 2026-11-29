@@ -329,11 +329,22 @@ const AvatarInteractions = () => {
         place(panelRef.current, overlayWidth(PANEL_W));
     }, []);
 
+    /**
+     * The root is anchored to the screen's bottom-right corner (CSS right-0
+     * bottom-0) and offset from there. Anchored at the top-left instead, the
+     * dock depended on window.innerHeight, which changes every time a phone's
+     * address bar slides in or out while scrolling, so Onee jumped up and down.
+     * From the bottom corner the docked offset is constant and it stays put.
+     */
     const applyPosition = useCallback(() => {
         const root = rootRef.current;
-        const { x, y } = posRef.current;
+        if (!root) return;
 
-        if (root) root.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        const size = avatarSize();
+        const { x, y } = posRef.current;
+        const dx = x - (window.innerWidth - size);
+        const dy = y - (window.innerHeight - size);
+        root.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
     }, []);
 
     /** Steps the spring once per frame until the avatar has settled. */
@@ -559,7 +570,12 @@ const AvatarInteractions = () => {
                 () => {
                     messageTimerRef.current = null;
                     // A newer activation has already replaced this message.
-                    if (token !== tokenRef.current) return;
+                    // Its own flow owns the bubble now; just never leave the
+                    // typing dots behind (they used to stay on, stuck).
+                    if (token !== tokenRef.current) {
+                        if (!messageActiveRef.current) setTyping(false);
+                        return;
+                    }
                     setTyping(false);
                     revealMessage();
                     dismissTimerRef.current = window.setTimeout(() => {
@@ -863,6 +879,34 @@ const AvatarInteractions = () => {
         });
     };
 
+    /**
+     * Safety net: the typing dots are a ~0.2s beat before the text appears.
+     * If they are still up well after that (a timer lost to a background tab
+     * or a reload), finish the job: reveal the line, or take the bubble down.
+     */
+    useEffect(() => {
+        if (!typing) return;
+        const watchdog = window.setTimeout(() => {
+            setTyping(false);
+            const text = textRef.current?.textContent ?? '';
+            if (messageActiveRef.current && text && !panelOpenRef.current) {
+                revealMessage();
+                const token = tokenRef.current;
+                if (dismissTimerRef.current !== null) {
+                    window.clearTimeout(dismissTimerRef.current);
+                }
+                dismissTimerRef.current = window.setTimeout(() => {
+                    dismissTimerRef.current = null;
+                    settleDown(token);
+                }, readingMs(text));
+            } else {
+                messageActiveRef.current = false;
+                showMessage(false);
+            }
+        }, TYPING_MS + 1200);
+        return () => window.clearTimeout(watchdog);
+    }, [typing, revealMessage, settleDown, showMessage]);
+
     // Overlay layout is recalculated whenever their contents change.
     useLayoutEffect(() => {
         placeOverlays();
@@ -887,7 +931,12 @@ const AvatarInteractions = () => {
                     return;
                 }
 
-                // Phones and tablets have no hover: their lines say "tap".
+                // Phones: no automatic greeting. A bubble the visitor didn't
+                // ask for sat over the hero text on a narrow screen; tapping
+                // Onee still gets a line.
+                if (window.innerWidth < MOBILE_BREAKPOINT) return;
+
+                // Tablets have no hover: their lines say "tap".
                 const pool = window.matchMedia('(hover: none)').matches
                     ? AVATAR_GREETINGS_TOUCH
                     : AVATAR_GREETINGS;
@@ -1230,6 +1279,11 @@ const AvatarInteractions = () => {
             gsap.killTweensOf(
                 [root, messageRef.current, panelRef.current].filter(Boolean),
             );
+            // The pending reveal was just cancelled: take the bubble down too,
+            // or it froze on screen showing only the typing dots.
+            messageActiveRef.current = false;
+            setTyping(false);
+            if (messageRef.current) gsap.set(messageRef.current, { opacity: 0 });
         };
     }, [activate, clearMessageTimer, follow, moveTo, reset, setPanel]);
 
@@ -1241,7 +1295,7 @@ const AvatarInteractions = () => {
     return (
         <div
             ref={rootRef}
-            className="pointer-events-none fixed left-0 top-0 z-[60]"
+            className="pointer-events-none fixed bottom-0 right-0 z-[60]"
             style={{
                 width: AVATAR_DESKTOP,
                 height: AVATAR_DESKTOP,

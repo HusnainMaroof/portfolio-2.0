@@ -20,8 +20,9 @@ export const metadata: Metadata = {
 /* Same wording as resume.md; every other line is read from lib/data.ts, so
  * the resume never drifts from the rest of the site. */
 const ABOUT = [
-    "I'm a full-stack developer focused on building fast, polished web experiences, from pixel-level scroll animation to production-grade data-driven apps.",
-    'I build fast, reliable web and mobile products, from the first line of code to something real users depend on.',
+    'Full-stack engineer with 3 years of paid work and 22+ apps delivered. I ship TypeScript products end to end: React and Next.js on the front, Node.js, NestJS, Express and PostgreSQL behind them.',
+    'Two years on money products at Paymit (UK international transfers) and TangoPay (payments), where amounts must be right and customer data is sensitive. Now the only engineer behind the storefront, staff admin and API of Crispies, a London food brand with 10+ branches.',
+    'Merged fixes into the Moyasar payments SDK, Cezar and rea, with more in review at Paperclip and Evidence; each passed maintainer review with a regression test. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.',
 ];
 
 const hrefFor = (label: 'GitHub' | 'LinkedIn') =>
@@ -98,6 +99,11 @@ const ResumePage = () => (
                         <p className="text-sm tabular-nums text-muted-foreground md:text-right print:text-neutral-600">
                             {role.duration}
                         </p>
+                        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground md:col-span-2 print:mt-1 print:space-y-0.5 print:text-[11px] print:text-neutral-700">
+                            {role.highlights.map((line) => (
+                                <li key={line}>{line}</li>
+                            ))}
+                        </ul>
                     </li>
                 ))}
             </ul>
