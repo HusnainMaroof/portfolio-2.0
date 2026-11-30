@@ -3,6 +3,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type * as THREE_NS from 'three';
 import { isLite, onLite } from '@/lib/device';
+import { afterPreloaderStage } from '@/lib/preloader';
 
 /**
  * GPU particle layer over the hero portrait.
@@ -154,6 +155,18 @@ const shouldRun = () => {
     return true;
 };
 
+/** Once the preloader is gone and the browser has a quiet moment. */
+const afterIntroIdle = () =>
+    new Promise<void>((resolve) => {
+        afterPreloaderStage('done', () => {
+            const idle = (window as Window & {
+                requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+            }).requestIdleCallback;
+            if (idle) idle(() => resolve(), { timeout: 1500 });
+            else window.setTimeout(resolve, 300);
+        });
+    });
+
 const waitForImage = (img: HTMLImageElement) =>
     img.complete && img.naturalWidth
         ? Promise.resolve()
@@ -228,6 +241,12 @@ const ParticlePortrait = ({ sectionRef, portraitRef, nameRef, imageLayerRef, the
         (async () => {
             try {
                 await waitForImage(img);
+                // Not during the intro: downloading and starting three.js
+                // and building the points competed with the curtain lifting,
+                // which stuttered on phones. The plain portrait looks the same
+                // until the effect fades in.
+                await afterIntroIdle();
+                if (disposed) return;
                 // Code-split: three.js never lands in the initial bundle.
                 const THREE = await import('three');
                 if (disposed) return;

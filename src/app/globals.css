@@ -494,9 +494,10 @@ html[data-theme='light'] #avatar-assistant-panel {
     }
 }
 
+/* The original stagger: each letter 200ms, 50ms after the one before. */
 .name-text span {
-    animation: preloader-letter 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: calc(var(--i, 0) * 35ms + 80ms);
+    animation: preloader-letter 200ms ease-in-out both;
+    animation-delay: calc(var(--i, 0) * 50ms + 80ms);
 }
 
 /* Later pages in the same visit: just the short lift, no name. */

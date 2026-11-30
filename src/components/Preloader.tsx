@@ -7,10 +7,14 @@ import { INTRO_SEEN_KEY } from '@/lib/preloader';
 
 gsap.registerPlugin(useGSAP);
 
-/** The CSS letter rise (globals.css): 13 letters, 35ms apart, 450ms each, after 80ms. */
-const NAME_IN_MS = 80 + 12 * 35 + 450;
-/** How long the name stays on the closed curtain before it lifts. */
-const HOLD_S = 0.3;
+/** The CSS letter rise (globals.css): 13 letters, 50ms apart, 200ms each, after 80ms. */
+const NAME_IN_MS = 80 + 12 * 50 + 200;
+/**
+ * How long the name stays on the closed curtain before it lifts. Long enough
+ * for the heavy setup (the 3D coffee card) to finish out of sight, so the
+ * reveal itself doesn't stutter.
+ */
+const HOLD_S = 0.6;
 
 const Preloader = () => {
     const preloaderRef = useRef<HTMLDivElement>(null);
@@ -83,23 +87,17 @@ const Preloader = () => {
 
             tl.call(() => signal('hold'), undefined, lettersLand);
 
+            // The original staggered lift: ten strips, 0.1s apart.
             tl.to('.preloader-item', {
                 delay: returning ? 0 : HOLD_S,
                 y: '100%',
-                duration: returning ? 0.35 : 0.45,
-                stagger: returning ? 0.02 : 0.05,
+                duration: 0.5,
+                stagger: 0.1,
             })
                 // Same moment the first strip starts to slide away.
                 .call(() => signal('reveal'), undefined, '<')
-                .to('.name-text span', { autoAlpha: 0, duration: 0.25 }, '<0.2')
-                .to(
-                    preloaderRef.current,
-                    {
-                        autoAlpha: 0,
-                        duration: 0.3,
-                    },
-                    returning ? '<0.25' : '<0.6',
-                );
+                .to('.name-text span', { autoAlpha: 0 }, '<0.5')
+                .to(preloaderRef.current, { autoAlpha: 0 }, '<1');
 
             // Never leave the page locked if the loader unmounts early.
             return () => {

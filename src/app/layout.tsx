@@ -12,7 +12,6 @@ import ParticleBackground from '@/components/ParticleBackground';
 import AvatarInteractions from '@/components/AvatarInteractions';
 import Preloader from '../components/Preloader';
 import StickyEmail from './_components/StickyEmail';
-import { GoogleAnalytics } from '@next/third-parties/google';
 import Script from 'next/script';
 import { THEME_BOOT_SCRIPT, ThemeProvider } from '@/components/ThemeProvider';
 import Footer from '@/components/Footer';
@@ -225,7 +224,16 @@ export default function RootLayout({
                 <script dangerouslySetInnerHTML={{ __html: LITE_BOOT_SCRIPT }} />
                 <BotIdClient protect={BOT_PROTECTED} />
             </head>
-            <GoogleAnalytics gaId="G-MHLY1LNGY5" />
+            {/* Google Analytics after the page and its own scripts
+                (lazyOnload), so it never competes with the first load. GA4
+                records page changes in the app on its own. */}
+            <Script
+                src="https://www.googletagmanager.com/gtag/js?id=G-MHLY1LNGY5"
+                strategy="lazyOnload"
+            />
+            <Script id="google-analytics" strategy="lazyOnload">
+                {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-MHLY1LNGY5');`}
+            </Script>
             {/* lazyOnload: after the page and its own scripts, so the
                 recorder never competes with the first load. */}
             <Script id="hotjar" strategy="lazyOnload">
