@@ -16,6 +16,20 @@ import Script from 'next/script';
 import { THEME_BOOT_SCRIPT, ThemeProvider } from '@/components/ThemeProvider';
 import Footer from '@/components/Footer';
 import SiteNav from '@/components/SiteNav';
+import { BotIdClient } from 'botid/client';
+import { PROJECTS } from '@/lib/data';
+
+/** Hosts of live projects: a click on one counts as "opened a live project". */
+const LIVE_HOSTS = PROJECTS.flatMap((project) => {
+    try {
+        return project.liveUrl ? [new URL(project.liveUrl).hostname.replace(/^www\./, '')] : [];
+    } catch {
+        return [];
+    }
+});
+
+/** Requests Vercel BotID checks, so bots don't count as visitors. */
+const BOT_PROTECTED = [{ path: '/api/track', method: 'POST' as const }];
 
 const SITE_DESCRIPTION =
     'Husnain Maroof is a full-stack developer in Islamabad, Pakistan, building fast, reliable web and mobile products with Next.js, React, TypeScript, Tailwind CSS and Node.js: e-commerce, SaaS dashboards, marketing sites and developer tools. Available for remote projects.';
@@ -182,6 +196,7 @@ export default function RootLayout({
                 <script
                     dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }}
                 />
+                <BotIdClient protect={BOT_PROTECTED} />
             </head>
             <GoogleAnalytics gaId="G-MHLY1LNGY5" />
             <Script id="hotjar" strategy="afterInteractive">
@@ -201,7 +216,7 @@ export default function RootLayout({
                         <main>{children}</main>
                         <Footer />
 
-                        <VisitTracker />
+                        <VisitTracker liveHosts={LIVE_HOSTS} />
                         <HideOnAdmin>
                             <SocialsLink />
                             <AvatarInteractions />

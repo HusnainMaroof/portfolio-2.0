@@ -234,3 +234,66 @@ export function ModerateButton({
         </button>
     );
 }
+
+/**
+ * Jump links to each dashboard section. The section on screen is
+ * highlighted as you scroll, so the bar also says where you are.
+ */
+export function SectionNav({
+    sections,
+}: {
+    sections: { id: string; label: string; badge?: number }[];
+}) {
+    const [current, setCurrent] = useState(sections[0]?.id);
+
+    useEffect(() => {
+        const targets = sections
+            .map((section) => document.getElementById(section.id))
+            .filter((el): el is HTMLElement => el !== null);
+        const update = () => {
+            // The last section whose title has passed the top third.
+            const line = window.innerHeight / 3;
+            let active = targets[0]?.id;
+            for (const el of targets) {
+                if (el.getBoundingClientRect().top <= line) active = el.id;
+            }
+            // At the very bottom the last section counts, however short.
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+                active = targets[targets.length - 1]?.id;
+            }
+            setCurrent(active);
+        };
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        return () => {
+            window.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
+        };
+    }, [sections]);
+
+    return (
+        <nav aria-label="Dashboard sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
+            {sections.map((section) => (
+                <a
+                    key={section.id}
+                    href={`#${section.id}`}
+                    aria-current={current === section.id ? 'location' : undefined}
+                    className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                        current === section.id
+                            ? 'bg-foreground text-background'
+                            : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
+                    )}
+                >
+                    {section.label}
+                    {section.badge ? (
+                        <span className="grid min-w-[18px] place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">
+                            {section.badge}
+                        </span>
+                    ) : null}
+                </a>
+            ))}
+        </nav>
+    );
+}

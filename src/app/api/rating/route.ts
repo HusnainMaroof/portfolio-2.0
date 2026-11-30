@@ -1,3 +1,4 @@
+import { recordEventLater } from '@/lib/server/analytics';
 import { NextResponse, type NextRequest } from 'next/server';
 import { dbConfigured, prisma } from '@/lib/server/db';
 import { ratingSummary } from '@/lib/server/stats';
@@ -60,6 +61,7 @@ export async function POST(req: NextRequest) {
             create: { visitorId: visitor.id, stars },
             update: { stars },
         });
+        recordEventLater(req, visitor.id, 'rating', `${stars} stars`);
         const res = NextResponse.json({
             ok: true,
             ...(await ratingSummary()),

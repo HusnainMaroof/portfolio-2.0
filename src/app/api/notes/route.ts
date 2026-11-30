@@ -1,3 +1,4 @@
+import { recordEventLater } from '@/lib/server/analytics';
 import { NextResponse, type NextRequest } from 'next/server';
 import { clientIp } from '@/lib/server/company';
 import { dbConfigured, prisma } from '@/lib/server/db';
@@ -145,6 +146,7 @@ export async function POST(req: NextRequest) {
             },
         });
 
+        recordEventLater(req, visitor.id, 'note', null);
         const res = NextResponse.json({ ok: true, note: toPublic(note) });
         if (visitor.isNew) setVisitorCookie(res, visitor.id);
         return res;

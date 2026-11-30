@@ -1,0 +1,142 @@
+import 'server-only';
+import { after, type NextRequest } from 'next/server';
+import { prisma } from '@/lib/server/db';
+import { EVENT_NAMES, type EventName } from '@/lib/analytics-events';
+
+/** Page views more than this far apart start a new visit (session). */
+export const SESSION_GAP_MS = 30 * 60 * 1000;
+
+/** No single visit records more actions than this (stops a runaway script). */
+const MAX_EVENTS_PER_SESSION = 200;
+
+/**
+ * Set on a browser to leave it out of the stats: your own visits. Turned on
+ * at admin login and from the dashboard.
+ */
+export const IGNORE_COOKIE = 'notrack';
+
+export const isIgnored = (req: NextRequest) => req.cookies.get(IGNORE_COOKIE)?.value === '1';
+
+/** The visitor's current visit, if their last page view was recent. */
+export const activeSession = (visitorId: string) =>
+    prisma.session.findFirst({
+        where: {
+            visitorId,
+            lastSeenAt: { gte: new Date(Date.now() - SESSION_GAP_MS) },
+        },
+        orderBy: { lastSeenAt: 'desc' },
+        select: { id: true, events: true },
+    });
+
+export const isEventName = (value: unknown): value is EventName =>
+    typeof value === 'string' && (EVENT_NAMES as readonly string[]).includes(value);
+
+/** Records one action against the visitor's current visit. */
+export const recordEvent = async (
+    visitorId: string,
+    name: EventName,
+    label: string | null,
+    path: string,
+) => {
+    const session = await activeSession(visitorId);
+    if (session && session.events >= MAX_EVENTS_PER_SESSION) return;
+
+    await prisma.event.create({
+        data: {
+            visitorId,
+            sessionId: session?.id ?? null,
+            name,
+            label: label?.slice(0, 120) || null,
+            path: path.slice(0, 300),
+        },
+    });
+    if (session) {
+        await prisma.session.update({
+            where: { id: session.id },
+            data: { events: { increment: 1 }, lastSeenAt: new Date() },
+        });
+    }
+};
+
+/** The page a request was sent from (for actions recorded on the server). */
+export const pathFromReferer = (req: NextRequest) => {
+    try {
+        return new URL(req.headers.get('referer') ?? '').pathname || '/';
+    } catch {
+        return '/';
+    }
+};
+
+/** Records an action after the response is sent; never fails the request. */
+export const recordEventLater = (
+    req: NextRequest,
+    visitorId: string,
+    name: EventName,
+    label: string | null,
+) => {
+    if (isIgnored(req)) return;
+    const path = pathFromReferer(req);
+    after(() => recordEvent(visitorId, name, label, path).catch(() => {}));
+};
+
+// ---------------------------------------------------------------------------
+// Email alert: "someone worth following up is on your site right now".
+
+const escapeHtml = (value: string) =>
+    value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * Sends the alert for a visit once: when it comes from a company network or
+ * through one of your tracking links. Needs RESEND_API_KEY and ALERT_EMAIL;
+ * without them it does nothing.
+ */
+export const maybeSendAlert = async (sessionId: string) => {
+    const apiKey = process.env.RESEND_API_KEY;
+    const to = process.env.ALERT_EMAIL;
+    if (!apiKey || !to) return;
+
+    const session = await prisma.session.findUnique({ where: { id: sessionId } });
+    if (!session || session.alertedAt) return;
+
+    const company = session.orgType === 'company' ? session.org : null;
+    if (!company && !session.source) return;
+
+    // Claim the alert first, so two requests can't both send it.
+    const claimed = await prisma.session.updateMany({
+        where: { id: sessionId, alertedAt: null },
+        data: { alertedAt: new Date() },
+    });
+    if (claimed.count === 0) return;
+
+    const who = company ?? `your "${session.source}" link`;
+    const where = [session.city, session.country].filter(Boolean).join(', ');
+    const site = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://husnain.cc';
+    const lines = [
+        company && `Company network: ${company}`,
+        session.source && `Tracking link: ${session.source}`,
+        where && `Location: ${where}`,
+        `Device: ${[session.device, session.browser, session.os].filter(Boolean).join(' · ')}`,
+        `First page: ${session.entryPath}`,
+        session.referrer && `Came from: ${session.referrer}`,
+    ].filter(Boolean) as string[];
+
+    try {
+        await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${apiKey}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                from: process.env.ALERT_FROM || 'Portfolio <onboarding@resend.dev>',
+                to: [to],
+                subject: `Visitor from ${who} is on your portfolio`,
+                text: `${lines.join('\n')}\n\nSee what they do: ${site}/admin`,
+                html: `<p>${lines.map(escapeHtml).join('<br>')}</p><p><a href="${site}/admin">See what they do</a></p>`,
+            }),
+            signal: AbortSignal.timeout(8000),
+        });
+    } catch {
+        // The visit is recorded either way; the email is a bonus.
+    }
+};

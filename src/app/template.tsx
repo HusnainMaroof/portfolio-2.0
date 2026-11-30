@@ -14,9 +14,12 @@ export default function Template({ children }: { children: React.ReactNode }) {
     useGSAP(
         () => {
             gsap.timeline({ defaults: { ease: 'power2.inOut' } })
+                // y: 0 drops the pixel offset GSAP reads from the
+                // translate-y-full class; kept, it went stale when the window
+                // got shorter and left a green band across the page.
                 .fromTo(
                     '.page-transition--inner',
-                    { yPercent: 100 },
+                    { yPercent: 100, y: 0 },
                     { yPercent: 0, duration: 0.15 },
                 )
                 .to('.page-transition--inner', {
@@ -34,7 +37,7 @@ export default function Template({ children }: { children: React.ReactNode }) {
 
     return (
         <div ref={scope}>
-            <div className="page-transition pointer-events-none fixed left-0 top-0 z-[5] h-screen w-screen bg-background-light">
+            <div className="page-transition pointer-events-none fixed left-0 top-0 z-[5] h-screen w-screen overflow-hidden bg-background-light">
                 <div className="page-transition--inner fixed left-0 top-0 z-[5] h-screen w-screen translate-y-full bg-primary"></div>
             </div>
 

@@ -36,13 +36,40 @@ export async function login(
         };
     }
 
-    (await cookies()).set(ADMIN_COOKIE, createSessionValue(), sessionCookieOptions);
+    const jar = await cookies();
+    jar.set(ADMIN_COOKIE, createSessionValue(), sessionCookieOptions);
+    // Signing in on a browser means it's yours: leave it out of the stats.
+    jar.set(IGNORE_COOKIE, '1', IGNORE_COOKIE_OPTIONS);
     redirect('/admin');
 }
 
 export async function logout() {
     (await cookies()).delete(ADMIN_COOKIE);
     redirect('/admin');
+}
+
+const IGNORE_COOKIE = 'notrack';
+const IGNORE_COOKIE_OPTIONS = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365 * 2,
+};
+
+/** Counts this browser's visits again, or stops counting them. */
+export async function setIgnoreMe(formData: FormData) {
+    const { isAdmin } = await import('@/lib/server/admin-auth');
+    if (!(await isAdmin())) return;
+
+    const jar = await cookies();
+    if (formData.get('ignore') === '1') {
+        jar.set(IGNORE_COOKIE, '1', IGNORE_COOKIE_OPTIONS);
+    } else {
+        jar.delete(IGNORE_COOKIE);
+    }
+    const { revalidatePath } = await import('next/cache');
+    revalidatePath('/admin');
 }
 
 /** Note moderation. Server actions are public endpoints: each re-checks the session. */

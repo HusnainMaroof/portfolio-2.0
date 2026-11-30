@@ -1,4 +1,6 @@
 import { after, NextResponse, type NextRequest } from 'next/server';
+import { checkBotId } from 'botid/server';
+import { activeSession, isIgnored, maybeSendAlert } from '@/lib/server/analytics';
 import { clientIp, lookupOrg } from '@/lib/server/company';
 import { dbConfigured, prisma } from '@/lib/server/db';
 import {
@@ -27,8 +29,20 @@ const clip = (value: unknown, max: number) =>
 export async function POST(req: NextRequest) {
     if (!dbConfigured()) return NextResponse.json({ ok: false }, { status: 503 });
 
+    // Your own browser (set at admin login, or from the dashboard).
+    if (isIgnored(req)) return NextResponse.json({ ok: false }, { status: 202 });
+
     const userAgent = req.headers.get('user-agent') ?? '';
     if (isBot(userAgent)) return NextResponse.json({ ok: false }, { status: 202 });
+
+    // Vercel BotID: catches headless browsers that pose as a normal Chrome.
+    // If the check itself fails, count the visit rather than lose it.
+    try {
+        const verdict = await checkBotId();
+        if (verdict.isBot) return NextResponse.json({ ok: false }, { status: 202 });
+    } catch {
+        // Not deployed on Vercel, or the check is unavailable.
+    }
 
     let body: { path?: unknown; referrer?: unknown; source?: unknown } = {};
     try {
@@ -60,22 +74,56 @@ export async function POST(req: NextRequest) {
     const visitor = getOrCreateVisitorId(req);
     const ip = clientIp(req);
     const ipHash = hashIp(ip);
+    const agent = parseUserAgent(userAgent);
+    const location = readLocation(req);
 
     try {
-        // "Same person" = same browser cookie, or same network fingerprint
-        // (a new browser, private window or cleared cookies on one device).
+        // "Same person" = same browser cookie, or the same network AND the
+        // same kind of browser (a private window or cleared cookies on one
+        // device). Matching the network alone merged different people
+        // sharing one office or mobile network into one.
         const recent = await prisma.visit.findFirst({
             where: {
                 path,
                 createdAt: { gte: new Date(Date.now() - DEDUPE_MS) },
                 OR: [
                     { visitorId: visitor.id },
-                    ...(ipHash ? [{ ipHash }] : []),
+                    ...(ipHash ? [{ ipHash, ...agent }] : []),
                 ],
             },
             orderBy: { createdAt: 'desc' },
-            select: { id: true },
+            select: { id: true, sessionId: true },
         });
+
+        // The visit this page view belongs to: continue the current one, or
+        // start a new one after 30 minutes away.
+        let session = await activeSession(visitor.id);
+        let newSession = false;
+        if (!session) {
+            session = await prisma.session.create({
+                data: {
+                    visitorId: visitor.id,
+                    entryPath: path,
+                    referrer,
+                    source,
+                    ...location,
+                    ...agent,
+                },
+                select: { id: true, events: true },
+            });
+            newSession = true;
+        } else {
+            await prisma.session.update({
+                where: { id: session.id },
+                data: {
+                    lastSeenAt: new Date(),
+                    ...(recent ? {} : { pageviews: { increment: 1 } }),
+                    // A tracking link opened mid-visit still tags it.
+                    ...(source ? { source } : {}),
+                },
+            });
+        }
+        const sessionId = session.id;
 
         const visit =
             recent ??
@@ -86,17 +134,19 @@ export async function POST(req: NextRequest) {
                     path,
                     referrer,
                     source,
-                    ...readLocation(req),
-                    ...parseUserAgent(userAgent),
+                    sessionId,
+                    ...location,
+                    ...agent,
                 },
-                select: { id: true },
+                select: { id: true, sessionId: true },
             }));
 
         // Which company's network this came from. Runs after the response
         // is sent, so the visitor never waits on the lookup.
-        if (ip && !recent) {
+        if (!recent) {
             after(async () => {
                 try {
+                    if (!ip) return;
                     // Same visitor in the last 30 minutes: same network.
                     const earlier = await prisma.visit.findFirst({
                         where: {
@@ -114,9 +164,18 @@ export async function POST(req: NextRequest) {
                             where: { id: visit.id },
                             data: { org: org.name, orgType: org.type },
                         });
+                        if (newSession) {
+                            await prisma.session.update({
+                                where: { id: sessionId },
+                                data: { org: org.name, orgType: org.type },
+                            });
+                        }
                     }
                 } catch {
                     // The visit is already recorded; the company is a bonus.
+                } finally {
+                    // A company visitor or a tracking link: email the owner.
+                    await maybeSendAlert(sessionId).catch(() => {});
                 }
             });
         }

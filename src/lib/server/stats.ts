@@ -11,12 +11,16 @@ export const countOnline = () =>
 
 /**
  * Distinct people since `since` (all time by default). A person is their
- * network fingerprint when known, else their browser cookie (older visits
- * recorded before fingerprints existed). Reloads and revisits never add.
+ * network plus their kind of device and browser when the network is known,
+ * else their browser cookie. So a private window on the same phone still
+ * counts once, but two colleagues on one office network count as two.
  */
 export const countUniqueVisitors = async (since = new Date(0)) => {
     const rows = await prisma.$queryRaw<{ count: bigint }[]>`
-        SELECT COUNT(DISTINCT COALESCE("ipHash", "visitorId")) AS count
+        SELECT COUNT(DISTINCT COALESCE(
+            "ipHash" || ':' || COALESCE("device", '') || ':' || COALESCE("browser", '') || ':' || COALESCE("os", ''),
+            "visitorId"
+        )) AS count
         FROM "Visit" WHERE "createdAt" >= ${since}`;
     return Number(rows[0]?.count ?? 0);
 };

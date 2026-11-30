@@ -37,13 +37,67 @@ model Visit {
   device     String?
   browser    String?
   os         String?
-  /// Time spent on the page, updated by the heartbeat while it is open.
+  /// Time the page was actually on screen (tab visible), added up by the
+  /// heartbeat. A tab left in the background adds nothing.
   durationMs Int      @default(0)
+  /// How far down the page the visitor scrolled, 0-100.
+  scrollPct  Int      @default(0)
+  /// The visit (session) this page view belongs to.
+  sessionId  String?
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
   @@index([visitorId])
   @@index([ipHash])
+  @@index([sessionId])
+}
+
+/// One visit: a run of page views by the same browser with no gap longer
+/// than 30 minutes. Gives bounce rate, pages per visit and each visitor's
+/// journey (entry page, then pages and actions in order).
+model Session {
+  id         String    @id @default(cuid())
+  visitorId  String
+  entryPath  String
+  referrer   String?
+  source     String?
+  org        String?
+  orgType    String?
+  country    String?
+  city       String?
+  device     String?
+  browser    String?
+  os         String?
+  pageviews  Int       @default(1)
+  /// Actions taken (clicked email, opened the resume, ...).
+  events     Int       @default(0)
+  /// Time on screen across the whole visit.
+  engagedMs  Int       @default(0)
+  /// When the "someone interesting is on your site" email went out.
+  alertedAt  DateTime?
+  startedAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+
+  @@index([startedAt])
+  @@index([visitorId, lastSeenAt])
+}
+
+/// Something a visitor did, beyond viewing a page: clicked email or
+/// LinkedIn, opened the resume or a case study, left a note, rated...
+model Event {
+  id        String   @id @default(cuid())
+  visitorId String
+  sessionId String?
+  /// What happened, e.g. "email", "linkedin", "resume", "case_study".
+  name      String
+  /// Detail, e.g. the project slug or the outside site's host.
+  label     String?
+  /// The page it happened on.
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([sessionId])
 }
 
 /// Who has the site open right now: one row per visitor, refreshed by the

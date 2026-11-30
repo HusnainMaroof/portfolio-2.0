@@ -45,7 +45,7 @@ const TransitionLink = ({
 
             gsap.killTweensOf(['.page-transition', '.page-transition--inner']);
             gsap.set('.page-transition', { yPercent: 100 });
-            gsap.set('.page-transition--inner', { yPercent: 100 });
+            gsap.set('.page-transition--inner', { yPercent: 100, y: 0 });
 
             gsap.to('.page-transition', {
                 yPercent: 0,
