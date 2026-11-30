@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { RANGES, type RangeValue } from './ranges';
 
 /** How often the dashboard re-reads itself while the tab is visible. */
-const AUTO_REFRESH_MS = 30_000;
+const AUTO_REFRESH_MS = 60_000;
 
 /**
  * Range tabs plus refresh. Changes run in a transition: the current numbers
@@ -235,65 +235,109 @@ export function ModerateButton({
     );
 }
 
-/**
- * Jump links to each dashboard section. The section on screen is
- * highlighted as you scroll, so the bar also says where you are.
- */
-export function SectionNav({
-    sections,
-}: {
-    sections: { id: string; label: string; badge?: number }[];
-}) {
-    const [current, setCurrent] = useState(sections[0]?.id);
+export type TabValue = 'overview' | 'people' | 'traffic' | 'links' | 'notes';
 
-    useEffect(() => {
-        const targets = sections
-            .map((section) => document.getElementById(section.id))
-            .filter((el): el is HTMLElement => el !== null);
-        const update = () => {
-            // The last section whose title has passed the top third.
-            const line = window.innerHeight / 3;
-            let active = targets[0]?.id;
-            for (const el of targets) {
-                if (el.getBoundingClientRect().top <= line) active = el.id;
-            }
-            // At the very bottom the last section counts, however short.
-            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
-                active = targets[targets.length - 1]?.id;
-            }
-            setCurrent(active);
-        };
-        update();
-        window.addEventListener('scroll', update, { passive: true });
-        window.addEventListener('resize', update);
-        return () => {
-            window.removeEventListener('scroll', update);
-            window.removeEventListener('resize', update);
-        };
-    }, [sections]);
+/**
+ * The dashboard's main tabs. Switching runs in a transition: the current tab
+ * stays on screen (no skeleton flash) while the next loads, with a spinner
+ * on the tab that was clicked.
+ */
+export function TabNav({
+    tabs,
+    current,
+}: {
+    tabs: { value: TabValue; label: string; badge?: number }[];
+    current: TabValue;
+}) {
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const [pending, startTransition] = useTransition();
+    const [target, setTarget] = useState<TabValue | null>(null);
+
+    const hrefFor = (value: TabValue) => {
+        const params = new URLSearchParams(searchParams);
+        params.set('tab', value);
+        params.delete('who');
+        return `${pathname}?${params}`;
+    };
 
     return (
-        <nav aria-label="Dashboard sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
-            {sections.map((section) => (
-                <a
-                    key={section.id}
-                    href={`#${section.id}`}
-                    aria-current={current === section.id ? 'location' : undefined}
-                    className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                        current === section.id
-                            ? 'bg-foreground text-background'
-                            : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
-                    )}
-                >
-                    {section.label}
-                    {section.badge ? (
-                        <span className="grid min-w-[18px] place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">
-                            {section.badge}
-                        </span>
-                    ) : null}
-                </a>
-            ))}
+        <nav aria-label="Dashboard" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
+            {tabs.map((tab) => {
+                const active = tab.value === current;
+                return (
+                    <a
+                        key={tab.value}
+                        href={hrefFor(tab.value)}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={(event) => {
+                            if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                            event.preventDefault();
+                            if (active) return;
+                            setTarget(tab.value);
+                            startTransition(() => router.push(hrefFor(tab.value), { scroll: false }));
+                        }}
+                        className={cn(
+                            'relative inline-flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                            active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        {pending && target === tab.value && (
+                            <Loader2 size={14} className="animate-spin" aria-hidden />
+                        )}
+                        {tab.label}
+                        {tab.badge ? (
+                            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white">
+                                {tab.badge}
+                            </span>
+                        ) : null}
+                        <span
+                            aria-hidden
+                            className={cn(
+                                'absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors',
+                                active ? 'bg-primary' : 'bg-transparent',
+                            )}
+                        />
+                    </a>
+                );
+            })}
         </nav>
+    );
+}
+
+/** "Count my own visits" as a real on/off switch. Submits its form. */
+export function CountMeSwitch({ counting }: { counting: boolean }) {
+    const { pending } = useFormStatus();
+    return (
+        <button
+            type="submit"
+            role="switch"
+            aria-checked={counting}
+            disabled={pending}
+            title={
+                counting
+                    ? 'Your own visits on this browser are counted in the stats.'
+                    : 'Your own visits on this browser are left out of the stats.'
+            }
+            className="inline-flex h-10 items-center gap-2.5 rounded-xl bg-foreground/[0.05] px-3 text-sm text-muted-foreground transition-colors hover:bg-foreground/[0.09] hover:text-foreground disabled:cursor-wait"
+        >
+            <span
+                aria-hidden
+                className={cn(
+                    'relative h-5 w-9 shrink-0 rounded-full transition-colors',
+                    counting ? 'bg-primary' : 'bg-foreground/20',
+                )}
+            >
+                <span
+                    className={cn(
+                        'absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform',
+                        counting ? 'translate-x-[18px]' : 'translate-x-0.5',
+                    )}
+                />
+            </span>
+            <span className="sm:hidden">Count me</span>
+            <span className="max-sm:hidden">Count my visits</span>
+        </button>
     );
 }

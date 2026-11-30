@@ -1,6 +1,13 @@
 import { after, NextResponse, type NextRequest } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { checkBotId } from 'botid/server';
-import { activeSession, isIgnored, maybeSendAlert } from '@/lib/server/analytics';
+import {
+    activeSession,
+    isIgnored,
+    maybeSendAlert,
+    pruneOldData,
+    shouldPrune,
+} from '@/lib/server/analytics';
 import { clientIp, lookupOrg } from '@/lib/server/company';
 import { dbConfigured, prisma } from '@/lib/server/db';
 import {
@@ -21,6 +28,10 @@ export const dynamic = 'force-dynamic';
  * counting a new one.
  */
 const DEDUPE_MS = 30 * 60 * 1000;
+
+/** Remembers which tracking link brought a visitor, for 90 days. */
+const SOURCE_COOKIE = 'vsrc';
+const SOURCE_COOKIE_MAX_AGE = 60 * 60 * 24 * 90;
 
 const clip = (value: unknown, max: number) =>
     typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null;
@@ -65,11 +76,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Tracking-link tag: letters, numbers, dashes, dots, underscores only.
-    const source =
-        clip(body.source, 60)
+    const cleanSource = (value: unknown) =>
+        clip(value, 60)
             ?.toLowerCase()
             .replace(/[^a-z0-9._-]+/g, '-')
             .replace(/^-+|-+$/g, '') || null;
+    const linkSource = cleanSource(body.source);
+    // A visitor who came through a tracking link keeps its tag when they
+    // come back later on their own (a recruiter returning next week).
+    const source = linkSource ?? cleanSource(req.cookies.get(SOURCE_COOKIE)?.value);
 
     const visitor = getOrCreateVisitorId(req);
     const ip = clientIp(req);
@@ -78,68 +93,85 @@ export async function POST(req: NextRequest) {
     const location = readLocation(req);
 
     try {
+        // Two round trips to the database per page view, not six: first the
+        // two lookups together, then every write together.
+        //
         // "Same person" = same browser cookie, or the same network AND the
         // same kind of browser (a private window or cleared cookies on one
         // device). Matching the network alone merged different people
         // sharing one office or mobile network into one.
-        const recent = await prisma.visit.findFirst({
-            where: {
-                path,
-                createdAt: { gte: new Date(Date.now() - DEDUPE_MS) },
-                OR: [
-                    { visitorId: visitor.id },
-                    ...(ipHash ? [{ ipHash, ...agent }] : []),
-                ],
-            },
-            orderBy: { createdAt: 'desc' },
-            select: { id: true, sessionId: true },
-        });
-
-        // The visit this page view belongs to: continue the current one, or
-        // start a new one after 30 minutes away.
-        let session = await activeSession(visitor.id);
-        let newSession = false;
-        if (!session) {
-            session = await prisma.session.create({
-                data: {
-                    visitorId: visitor.id,
-                    entryPath: path,
-                    referrer,
-                    source,
-                    ...location,
-                    ...agent,
-                },
-                select: { id: true, events: true },
-            });
-            newSession = true;
-        } else {
-            await prisma.session.update({
-                where: { id: session.id },
-                data: {
-                    lastSeenAt: new Date(),
-                    ...(recent ? {} : { pageviews: { increment: 1 } }),
-                    // A tracking link opened mid-visit still tags it.
-                    ...(source ? { source } : {}),
-                },
-            });
-        }
-        const sessionId = session.id;
-
-        const visit =
-            recent ??
-            (await prisma.visit.create({
-                data: {
-                    visitorId: visitor.id,
-                    ipHash,
+        const [recent, current] = await Promise.all([
+            prisma.visit.findFirst({
+                where: {
                     path,
-                    referrer,
-                    source,
-                    sessionId,
-                    ...location,
-                    ...agent,
+                    createdAt: { gte: new Date(Date.now() - DEDUPE_MS) },
+                    OR: [
+                        { visitorId: visitor.id },
+                        ...(ipHash ? [{ ipHash, ...agent }] : []),
+                    ],
                 },
+                orderBy: { createdAt: 'desc' },
                 select: { id: true, sessionId: true },
-            }));
+            }),
+            // The visit (session) this page view belongs to, if one is
+            // still going (last seen under 30 minutes ago).
+            activeSession(visitor.id),
+        ]);
+
+        const newSession = !current;
+        // Our own id, so the visit and its page view can be written at once.
+        const sessionId = current?.id ?? randomUUID();
+        const visitId = recent?.id ?? randomUUID();
+
+        await Promise.all([
+            newSession
+                ? prisma.session.create({
+                      data: {
+                          id: sessionId,
+                          visitorId: visitor.id,
+                          ip,
+                          entryPath: path,
+                          referrer,
+                          source,
+                          ...location,
+                          ...agent,
+                      },
+                  })
+                : prisma.session.update({
+                      where: { id: sessionId },
+                      data: {
+                          lastSeenAt: new Date(),
+                          ...(recent ? {} : { pageviews: { increment: 1 } }),
+                          // A tracking link opened mid-visit still tags it.
+                          ...(source ? { source } : {}),
+                      },
+                  }),
+            recent
+                ? // A reload of a recent view: link it if it has no visit yet.
+                  recent.sessionId
+                    ? Promise.resolve()
+                    : prisma.visit.update({ where: { id: recent.id }, data: { sessionId } })
+                : prisma.visit.create({
+                      data: {
+                          id: visitId,
+                          visitorId: visitor.id,
+                          ipHash,
+                          ip,
+                          path,
+                          referrer,
+                          source,
+                          sessionId,
+                          ...location,
+                          ...agent,
+                      },
+                  }),
+            prisma.presence.upsert({
+                where: { visitorId: visitor.id },
+                create: { visitorId: visitor.id, path },
+                update: { path, lastSeen: new Date() },
+            }),
+        ]);
+        const visit = { id: visitId };
 
         // Which company's network this came from. Runs after the response
         // is sent, so the visitor never waits on the lookup.
@@ -180,14 +212,20 @@ export async function POST(req: NextRequest) {
             });
         }
 
-        await prisma.presence.upsert({
-            where: { visitorId: visitor.id },
-            create: { visitorId: visitor.id, path },
-            update: { path, lastSeen: new Date() },
-        });
+        // Now and then, delete data past its 13 months (after the response).
+        if (shouldPrune()) after(() => pruneOldData().catch(() => {}));
 
         const res = NextResponse.json({ ok: true, visitId: visit.id });
         if (visitor.isNew) setVisitorCookie(res, visitor.id);
+        if (linkSource) {
+            res.cookies.set(SOURCE_COOKIE, linkSource, {
+                httpOnly: true,
+                sameSite: 'lax',
+                secure: process.env.NODE_ENV === 'production',
+                path: '/',
+                maxAge: SOURCE_COOKIE_MAX_AGE,
+            });
+        }
         return res;
     } catch {
         return NextResponse.json({ ok: false }, { status: 500 });

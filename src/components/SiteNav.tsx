@@ -164,7 +164,9 @@ export default function SiteNav() {
                     classNames={{
                         // White text is unreadable on the green, so the open label is dark.
                         label: 'font-roboto-flex font-medium text-primary-foreground',
-                        tab: 'backdrop-blur-md',
+                        // No backdrop blur: the tiles are opaque, so it showed nothing
+                        // and cost a GPU pass on every scroll frame.
+                        tab: '',
                     }}
                     items={NAV_ITEMS.map(({ label, sectionId, icon: Icon }) => ({
                         label,

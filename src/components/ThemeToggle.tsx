@@ -120,7 +120,7 @@ export default function ThemeToggle({ className, size = 56 }: Props) {
             data-avatar-label={toLight ? 'Light theme' : 'Dark theme'}
             style={{ width: size, height: size }}
             className={cn(
-                'relative grid place-items-center rounded-[10px] bg-[color-mix(in_oklab,hsl(var(--foreground))_8%,hsl(var(--background)))] text-foreground backdrop-blur-md transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                'relative grid place-items-center rounded-[10px] bg-[color-mix(in_oklab,hsl(var(--foreground))_8%,hsl(var(--background)))] text-foreground transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 className,
             )}
         >

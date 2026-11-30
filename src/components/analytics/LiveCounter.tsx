@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
-const REFRESH_MS = 20_000;
+const REFRESH_MS = 60_000;
 
 const formatter = new Intl.NumberFormat('en');
 
 /**
- * "● 3 online now · 1,204 visitors": refreshed every 20s while the tab is
+ * "● 3 online now · 1,204 visitors": refreshed every minute while the tab is
  * visible. Hidden until the first answer arrives (and while analytics is not
  * set up), so it never shows a zero or a placeholder.
  */
@@ -22,7 +22,7 @@ export default function LiveCounter({ className }: { className?: string }) {
         const load = async () => {
             if (document.visibilityState !== 'visible') return;
             try {
-                const res = await fetch('/api/live', { cache: 'no-store' });
+                const res = await fetch('/api/live');
                 const data = res.ok ? await res.json() : null;
                 if (alive && data?.ok) setLive({ online: data.online, visits: data.visits });
             } catch {

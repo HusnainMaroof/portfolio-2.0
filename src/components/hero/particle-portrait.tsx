@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from 'react';
 import type * as THREE_NS from 'three';
+import { isLite, onLite } from '@/lib/device';
 
 /**
  * GPU particle layer over the hero portrait.
@@ -142,6 +143,7 @@ const damp = (from: number, to: number, lambda: number, dt: number) =>
 
 const shouldRun = () => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (isLite()) return false;
     const nav = navigator as Navigator & {
         connection?: { saveData?: boolean };
         deviceMemory?: number;
@@ -215,6 +217,7 @@ const ParticlePortrait = ({ sectionRef, portraitRef, nameRef, imageLayerRef, the
 
         let disposed = false;
         let teardown: (() => void) | undefined;
+        let stopLite = () => {};
 
         const restoreImage = () => {
             imageLayer.style.transition = 'opacity 400ms ease';
@@ -440,6 +443,9 @@ const ParticlePortrait = ({ sectionRef, portraitRef, nameRef, imageLayerRef, the
 
                 resize();
                 start();
+                // The page found it can't keep up (lib/device.ts): back to
+                // the static portrait, which looks the same at rest.
+                stopLite = onLite(() => teardown?.());
             } catch {
                 // WebGL unavailable, software-only, or image failed: static portrait covers it.
                 restoreImage();
@@ -448,6 +454,7 @@ const ParticlePortrait = ({ sectionRef, portraitRef, nameRef, imageLayerRef, the
 
         return () => {
             disposed = true;
+            stopLite();
             teardown?.();
         };
     }, [sectionRef, portraitRef, nameRef, imageLayerRef]);

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { ReactLenis, useLenis } from 'lenis/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { onLite } from '@/lib/device';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -21,12 +22,19 @@ const GsapSync = () => {
     useEffect(() => {
         if (!lenis) return;
 
+        // Low-end device: plain wheel scrolling. Smoothing re-renders the
+        // page on every frame of every scroll, which a weak device can't keep up.
+        const stopLite = onLite(() => {
+            lenis.options.smoothWheel = false;
+        });
+
         const tick = (time: number) => lenis.raf(time * 1000);
         lenis.on('scroll', ScrollTrigger.update);
         gsap.ticker.add(tick);
         gsap.ticker.lagSmoothing(0);
 
         return () => {
+            stopLite();
             lenis.off('scroll', ScrollTrigger.update);
             gsap.ticker.remove(tick);
         };

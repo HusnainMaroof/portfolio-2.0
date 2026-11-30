@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { EventName } from '@/lib/analytics-events';
 
 /** How often an open, visible tab says "still here". */
-const HEARTBEAT_MS = 20_000;
+const HEARTBEAT_MS = 60_000;
 
 const SOURCE_KEY = 'visit-source';
 

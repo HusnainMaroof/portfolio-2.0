@@ -41,21 +41,24 @@ export const recordEvent = async (
     const session = await activeSession(visitorId);
     if (session && session.events >= MAX_EVENTS_PER_SESSION) return;
 
-    await prisma.event.create({
-        data: {
-            visitorId,
-            sessionId: session?.id ?? null,
-            name,
-            label: label?.slice(0, 120) || null,
-            path: path.slice(0, 300),
-        },
-    });
-    if (session) {
-        await prisma.session.update({
-            where: { id: session.id },
-            data: { events: { increment: 1 }, lastSeenAt: new Date() },
-        });
-    }
+    // Both writes at once: one round trip.
+    await Promise.all([
+        prisma.event.create({
+            data: {
+                visitorId,
+                sessionId: session?.id ?? null,
+                name,
+                label: label?.slice(0, 120) || null,
+                path: path.slice(0, 300),
+            },
+        }),
+        session
+            ? prisma.session.update({
+                  where: { id: session.id },
+                  data: { events: { increment: 1 }, lastSeenAt: new Date() },
+              })
+            : Promise.resolve(),
+    ]);
 };
 
 /** The page a request was sent from (for actions recorded on the server). */
@@ -140,3 +143,41 @@ export const maybeSendAlert = async (sessionId: string) => {
         // The visit is recorded either way; the email is a bonus.
     }
 };
+
+// ---------------------------------------------------------------------------
+// Retention: raw visit data is kept for 13 months, then deleted.
+
+const RETENTION_MS = 395 * 24 * 60 * 60 * 1000;
+/** Presence rows only matter for the live count; a day is plenty. */
+const PRESENCE_RETENTION_MS = 24 * 60 * 60 * 1000;
+/** Raw IP addresses: 30 days. */
+const IP_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Deletes page views, visits and actions older than 13 months, IP addresses
+ * older than 30 days, and stale presence rows. Run now and then from a
+ * tracked page view, so it needs no scheduled job; each run is a few indexed
+ * writes.
+ */
+export const pruneOldData = async () => {
+    const cutoff = new Date(Date.now() - RETENTION_MS);
+    await prisma.event.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    await prisma.visit.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    await prisma.session.deleteMany({ where: { lastSeenAt: { lt: cutoff } } });
+    await prisma.presence.deleteMany({
+        where: { lastSeen: { lt: new Date(Date.now() - PRESENCE_RETENTION_MS) } },
+    });
+    // Raw IP addresses are only kept for 30 days.
+    const ipCutoff = new Date(Date.now() - IP_RETENTION_MS);
+    await prisma.visit.updateMany({
+        where: { createdAt: { lt: ipCutoff }, ip: { not: null } },
+        data: { ip: null },
+    });
+    await prisma.session.updateMany({
+        where: { startedAt: { lt: ipCutoff }, ip: { not: null } },
+        data: { ip: null },
+    });
+};
+
+/** About one page view in 200 also tidies up. */
+export const shouldPrune = () => Math.random() < 1 / 200;

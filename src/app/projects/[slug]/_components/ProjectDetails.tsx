@@ -108,7 +108,7 @@ const ProjectDetails = ({ project }: Props) => {
                 <TransitionLink
                     back
                     href="/"
-                    className="fixed left-4 top-4 z-[51] inline-flex h-14 items-center gap-2 rounded-[10px] bg-[color-mix(in_oklab,hsl(var(--foreground))_8%,hsl(var(--background)))] px-4 text-sm backdrop-blur-md transition-colors duration-200 group hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:left-6"
+                    className="fixed left-4 top-4 z-[51] inline-flex h-14 items-center gap-2 rounded-[10px] bg-[color-mix(in_oklab,hsl(var(--foreground))_8%,hsl(var(--background)))] px-4 text-sm transition-colors duration-200 group hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:left-6"
                 >
                     <ArrowLeft
                         size={18}

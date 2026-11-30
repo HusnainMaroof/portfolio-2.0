@@ -1,6 +1,6 @@
 /**
  * The preloader's moments, in order:
- * - `hold`:   the name has landed; the curtain stays closed for a second.
+ * - `hold`:   the name has landed; the curtain stays closed a moment.
  *             Quiet time to set up heavy things (WebGL) out of sight.
  * - `reveal`: the curtain starts lifting. Entrances should start here, so
  *             they play while the page is being uncovered, not after.
@@ -10,6 +10,15 @@
  * and fires `preloader:<stage>` events; `done` also sets data-preloaded.
  */
 export type PreloaderStage = 'hold' | 'reveal' | 'done';
+
+/** Set once the intro has played in this tab session. */
+export const INTRO_SEEN_KEY = 'intro-seen';
+
+/**
+ * Runs in <head> before the first paint: a visitor who already saw the intro
+ * in this session gets the short curtain (no name), with no flash of it.
+ */
+export const PRELOADER_BOOT_SCRIPT = `try{if(sessionStorage.getItem('${INTRO_SEEN_KEY}'))document.documentElement.dataset.returning='1'}catch(e){}`;
 
 const ORDER: Record<PreloaderStage, number> = { hold: 0, reveal: 1, done: 2 };
 const EVENTS = ['preloader:hold', 'preloader:reveal', 'preloader:done'];

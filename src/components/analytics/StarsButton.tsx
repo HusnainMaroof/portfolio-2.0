@@ -47,7 +47,7 @@ export default function StarsButton({ className }: { className?: string }) {
                         : 'Rate this portfolio'
                 }
                 className={cn(
-                    'flex h-14 items-center gap-1.5 rounded-[10px] bg-[color-mix(in_oklab,hsl(var(--foreground))_8%,hsl(var(--background)))] px-4 text-sm tabular-nums text-foreground backdrop-blur-md transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'flex h-14 items-center gap-1.5 rounded-[10px] bg-[color-mix(in_oklab,hsl(var(--foreground))_8%,hsl(var(--background)))] px-4 text-sm tabular-nums text-foreground transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     open && 'text-primary',
                 )}
             >

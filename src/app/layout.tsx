@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Fraunces, Instrument_Serif } from 'next/font/google';
+import { Anton, Fraunces, Instrument_Serif } from 'next/font/google';
+import localFont from 'next/font/local';
 import 'lenis/dist/lenis.css';
 import './globals.css';
 import SmoothScroll from '@/components/SmoothScroll';
@@ -18,6 +19,9 @@ import Footer from '@/components/Footer';
 import SiteNav from '@/components/SiteNav';
 import { BotIdClient } from 'botid/client';
 import { PROJECTS } from '@/lib/data';
+import { PRELOADER_BOOT_SCRIPT } from '@/lib/preloader';
+import { LITE_BOOT_SCRIPT } from '@/lib/device';
+import PerfMode from '@/components/PerfMode';
 
 /** Hosts of live projects: a click on one counts as "opened a live project". */
 const LIVE_HOSTS = PROJECTS.flatMap((project) => {
@@ -101,6 +105,23 @@ const fraunces = Fraunces({
     subsets: ['latin'],
     style: ['normal', 'italic'],
     variable: '--font-fraunces',
+    display: 'swap',
+});
+// Self-hosted by Next, preloaded, with fallback metrics matched so text
+// doesn't jump when they arrive. They used to be found only once the CSS had
+// loaded.
+const anton = Anton({
+    subsets: ['latin'],
+    weight: '400',
+    variable: '--font-anton-face',
+    display: 'swap',
+});
+// Local file: Google's Roboto Flex (all its axes) makes a file name too long
+// for Windows in the dev server.
+const robotoFlex = localFont({
+    src: '../fonts/RobotoFlex-Variable.ttf',
+    weight: '100 1000',
+    variable: '--font-roboto-flex-face',
     display: 'swap',
 });
 const instrumentSerif = Instrument_Serif({
@@ -188,7 +209,7 @@ export default function RootLayout({
         // data-theme on <html> before React hydrates.
         <html
             lang="en"
-            className={`${fraunces.variable} ${instrumentSerif.variable}`}
+            className={`${fraunces.variable} ${instrumentSerif.variable} ${anton.variable} ${robotoFlex.variable}`}
             suppressHydrationWarning
         >
             <head>
@@ -196,10 +217,18 @@ export default function RootLayout({
                 <script
                     dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }}
                 />
+                {/* Short intro for a visitor who already saw it this session. */}
+                <script
+                    dangerouslySetInnerHTML={{ __html: PRELOADER_BOOT_SCRIPT }}
+                />
+                {/* Low-end device: lighter effects from the first paint. */}
+                <script dangerouslySetInnerHTML={{ __html: LITE_BOOT_SCRIPT }} />
                 <BotIdClient protect={BOT_PROTECTED} />
             </head>
             <GoogleAnalytics gaId="G-MHLY1LNGY5" />
-            <Script id="hotjar" strategy="afterInteractive">
+            {/* lazyOnload: after the page and its own scripts, so the
+                recorder never competes with the first load. */}
+            <Script id="hotjar" strategy="lazyOnload">
                 {`(function(h,o,t,j,a,r){
                 h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};
                 h._hjSettings={hjid:6380611,hjsv:6};
@@ -217,6 +246,7 @@ export default function RootLayout({
                         <Footer />
 
                         <VisitTracker liveHosts={LIVE_HOSTS} />
+                        <PerfMode />
                         <HideOnAdmin>
                             <SocialsLink />
                             <AvatarInteractions />

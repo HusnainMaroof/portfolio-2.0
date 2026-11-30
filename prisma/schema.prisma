@@ -23,6 +23,9 @@ model Visit {
   /// person count once even with a new browser or cleared cookies; it can't
   /// be turned back into the IP without the secret.
   ipHash     String?
+  /// The visitor's public IP. Shown in /admin only, and cleared after 30
+  /// days (the hash above stays, for counting people once).
+  ip         String?
   path       String
   referrer   String?
   /// Tracking-link tag, from ?ref= or ?utm_source= (e.g. "acme-recruiter").
@@ -58,6 +61,8 @@ model Visit {
 model Session {
   id         String    @id @default(cuid())
   visitorId  String
+  /// Public IP at the start of the visit; cleared after 30 days.
+  ip         String?
   entryPath  String
   referrer   String?
   source     String?

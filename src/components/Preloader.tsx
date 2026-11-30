@@ -3,8 +3,14 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { useLenis } from 'lenis/react';
 import React, { useEffect, useRef } from 'react';
+import { INTRO_SEEN_KEY } from '@/lib/preloader';
 
 gsap.registerPlugin(useGSAP);
+
+/** The CSS letter rise (globals.css): 13 letters, 35ms apart, 450ms each, after 80ms. */
+const NAME_IN_MS = 80 + 12 * 35 + 450;
+/** How long the name stays on the closed curtain before it lifts. */
+const HOLD_S = 0.3;
 
 const Preloader = () => {
     const preloaderRef = useRef<HTMLDivElement>(null);
@@ -27,6 +33,13 @@ const Preloader = () => {
         document.documentElement.dataset.preloaderStage = 'done';
         document.documentElement.dataset.preloaded = 'true';
         window.dispatchEvent(new Event('preloader:done'));
+        // Timings show in DevTools' Performance panel (and to performance tests).
+        performance.mark('preloader:done');
+        try {
+            sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+        } catch {
+            // Private mode: the full intro plays again next time.
+        }
     };
 
     // Lenis arrives a render later; stop it then if the loader is still up.
@@ -56,29 +69,36 @@ const Preloader = () => {
             const signal = (stage: 'hold' | 'reveal') => {
                 document.documentElement.dataset.preloaderStage = stage;
                 window.dispatchEvent(new Event(`preloader:${stage}`));
+                performance.mark(`preloader:${stage}`);
             };
 
-            tl.to('.name-text span', {
-                y: 0,
-                stagger: 0.05,
-                duration: 0.2,
-            }).call(() => signal('hold'));
+            // The name's letters rise in CSS from the first paint (globals.css,
+            // .name-text), so they never wait for the JavaScript to load.
+            // Here we only wait for them to land, if hydration beat them.
+            // Later pages in the same session skip the name: a short lift.
+            const returning = document.documentElement.dataset.returning === '1';
+            const lettersLand = returning
+                ? 0
+                : Math.max(0, NAME_IN_MS - performance.now()) / 1000;
+
+            tl.call(() => signal('hold'), undefined, lettersLand);
 
             tl.to('.preloader-item', {
-                delay: 1,
+                delay: returning ? 0 : HOLD_S,
                 y: '100%',
-                duration: 0.5,
-                stagger: 0.1,
+                duration: returning ? 0.35 : 0.45,
+                stagger: returning ? 0.02 : 0.05,
             })
                 // Same moment the first strip starts to slide away.
                 .call(() => signal('reveal'), undefined, '<')
-                .to('.name-text span', { autoAlpha: 0 }, '<0.5')
+                .to('.name-text span', { autoAlpha: 0, duration: 0.25 }, '<0.2')
                 .to(
                     preloaderRef.current,
                     {
                         autoAlpha: 0,
+                        duration: 0.3,
                     },
-                    '<1',
+                    returning ? '<0.25' : '<0.6',
                 );
 
             // Never leave the page locked if the loader unmounts early.
@@ -93,7 +113,7 @@ const Preloader = () => {
         // z-[90]: sits above all page content, including the project cards'
         // z-10 internals, which live in the root stacking context, so nothing
         // leaks over the loader. Only the custom cursor (z-[100]) stays on top.
-        <div className="fixed inset-0 z-[90] flex" ref={preloaderRef}>
+        <div className="preloader-root fixed inset-0 z-[90] flex" ref={preloaderRef}>
             <div className="preloader-item h-full w-[10%] bg-black"></div>
             <div className="preloader-item h-full w-[10%] bg-black"></div>
             <div className="preloader-item h-full w-[10%] bg-black"></div>
@@ -108,19 +128,19 @@ const Preloader = () => {
             {/* Always light: the curtain is black in both themes, and the
                 inherited text colour is dark in the light theme. */}
             <p className="name-text flex whitespace-nowrap text-[clamp(2rem,8vw,110px)] font-name text-center text-[#f2efe8] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 leading-none overflow-hidden">
-                <span className="inline-block translate-y-full">H</span>
-                <span className="inline-block translate-y-full">U</span>
-                <span className="inline-block translate-y-full">S</span>
-                <span className="inline-block translate-y-full">N</span>
-                <span className="inline-block translate-y-full">A</span>
-                <span className="inline-block translate-y-full">I</span>
-                <span className="inline-block translate-y-full">N</span>
-                <span className="inline-block translate-y-full pl-[0.3em]">M</span>
-                <span className="inline-block translate-y-full">A</span>
-                <span className="inline-block translate-y-full">R</span>
-                <span className="inline-block translate-y-full">O</span>
-                <span className="inline-block translate-y-full">O</span>
-                <span className="inline-block translate-y-full">F</span>
+                <span className="inline-block" style={{ "--i": 0 } as React.CSSProperties}>H</span>
+                <span className="inline-block" style={{ "--i": 1 } as React.CSSProperties}>U</span>
+                <span className="inline-block" style={{ "--i": 2 } as React.CSSProperties}>S</span>
+                <span className="inline-block" style={{ "--i": 3 } as React.CSSProperties}>N</span>
+                <span className="inline-block" style={{ "--i": 4 } as React.CSSProperties}>A</span>
+                <span className="inline-block" style={{ "--i": 5 } as React.CSSProperties}>I</span>
+                <span className="inline-block" style={{ "--i": 6 } as React.CSSProperties}>N</span>
+                <span className="inline-block pl-[0.3em]" style={{ "--i": 7 } as React.CSSProperties}>M</span>
+                <span className="inline-block" style={{ "--i": 8 } as React.CSSProperties}>A</span>
+                <span className="inline-block" style={{ "--i": 9 } as React.CSSProperties}>R</span>
+                <span className="inline-block" style={{ "--i": 10 } as React.CSSProperties}>O</span>
+                <span className="inline-block" style={{ "--i": 11 } as React.CSSProperties}>O</span>
+                <span className="inline-block" style={{ "--i": 12 } as React.CSSProperties}>F</span>
             </p>
         </div>
     );

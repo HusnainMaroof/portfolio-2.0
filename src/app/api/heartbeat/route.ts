@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 
 /** A page view's on-screen time can't plausibly pass this; caps a forgotten tab. */
 const MAX_DURATION_MS = 60 * 60 * 1000;
-/** One beat covers at most ~20s of screen time; anything bigger is not real. */
-const MAX_DELTA_MS = 45_000;
+/** One beat covers at most ~60s of screen time; anything bigger is not real. */
+const MAX_DELTA_MS = 90_000;
 
 const clampInt = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isFinite(value)
@@ -50,38 +50,35 @@ export async function POST(req: NextRequest) {
     const scrollPct = clampInt(body.scrollPct, 0, 100);
 
     try {
-        await prisma.presence.upsert({
-            where: { visitorId },
-            create: { visitorId, path },
-            update: { path, lastSeen: new Date() },
-        });
-
-        if (visitId) {
-            // Only the visitor's own view can be updated.
-            const visit = await prisma.visit.findFirst({
-                where: { id: visitId, visitorId },
-                select: { durationMs: true, scrollPct: true, sessionId: true },
-            });
-            if (visit) {
-                const added = Math.min(delta, MAX_DURATION_MS - visit.durationMs);
-                await prisma.visit.update({
-                    where: { id: visitId },
-                    data: {
-                        durationMs: { increment: Math.max(0, added) },
-                        scrollPct: Math.max(visit.scrollPct, scrollPct),
-                    },
-                });
-                if (visit.sessionId) {
-                    await prisma.session.update({
-                        where: { id: visit.sessionId },
-                        data: {
-                            engagedMs: { increment: Math.max(0, added) },
-                            lastSeenAt: new Date(),
-                        },
-                    });
-                }
-            }
-        }
+        // One round trip: presence, and (in a single statement) the page
+        // view's time and scroll plus its visit's total time.
+        await Promise.all([
+            prisma.presence.upsert({
+                where: { visitorId },
+                create: { visitorId, path },
+                update: { path, lastSeen: new Date() },
+            }),
+            visitId
+                ? // Only the visitor's own view can be updated; a view's
+                  // time is capped, so a forgotten tab can't grow forever.
+                  prisma.$executeRaw`
+                    WITH v AS (
+                        SELECT "id", "sessionId",
+                               LEAST(${delta}, GREATEST(0, ${MAX_DURATION_MS} - "durationMs")) AS added
+                        FROM "Visit" WHERE "id" = ${visitId} AND "visitorId" = ${visitorId}
+                    ), updated AS (
+                        UPDATE "Visit" SET
+                            "durationMs" = "Visit"."durationMs" + v.added,
+                            "scrollPct" = GREATEST("Visit"."scrollPct", ${scrollPct})
+                        FROM v WHERE "Visit"."id" = v."id"
+                        RETURNING v."sessionId", v.added
+                    )
+                    UPDATE "Session" SET
+                        "engagedMs" = "Session"."engagedMs" + updated.added,
+                        "lastSeenAt" = NOW() AT TIME ZONE 'UTC'
+                    FROM updated WHERE "Session"."id" = updated."sessionId"`
+                : Promise.resolve(),
+        ]);
         return new NextResponse(null, { status: 204 });
     } catch {
         return new NextResponse(null, { status: 500 });

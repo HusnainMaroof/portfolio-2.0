@@ -1,18 +1,26 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { ArrowRight, Building2, ChevronDown, MousePointerClick, Star, Tag, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, Building2, ChevronDown, Mail, StickyNote, Star, Tag, TrendingDown, TrendingUp, User } from 'lucide-react';
+import { Prisma } from '@prisma/client';
 import { EVENT_LABELS, type EventName } from '@/lib/analytics-events';
 import { adminConfigured, isAdmin } from '@/lib/server/admin-auth';
 import { dbConfigured, prisma } from '@/lib/server/db';
 import {
-    countUniqueVisitors,
     onlineSince,
     ratingSummary,
 } from '@/lib/server/stats';
 import { approveNote, deleteNote, hideNote, logout, setIgnoreMe } from './actions';
 import { isNoteColor, NOTE_COLORS } from '@/lib/notes';
-import { LinkBuilder, ModerateButton, SectionNav, SignOutButton, Toolbar } from './DashboardControls';
+import {
+    CountMeSwitch,
+    LinkBuilder,
+    ModerateButton,
+    SignOutButton,
+    TabNav,
+    Toolbar,
+    type TabValue,
+} from './DashboardControls';
 import LoginForm from './LoginForm';
 import { RANGES, type RangeValue } from './ranges';
 
@@ -76,6 +84,14 @@ const duration = (ms: number) => {
     return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 };
 
+/** Bigger totals: "3h 12m" instead of "192m 4s". */
+const longDuration = (ms: number) => {
+    const minutes = Math.round(ms / 60000);
+    if (minutes < 60) return duration(ms);
+    const hours = Math.floor(minutes / 60);
+    return `${hours}h ${minutes % 60}m`;
+};
+
 const host = (url: string | null) => {
     if (!url) return 'Direct';
     try {
@@ -87,9 +103,6 @@ const host = (url: string | null) => {
 
 const eventLabel = (name: string) =>
     name in EVENT_LABELS ? EVENT_LABELS[name as EventName] : name;
-
-const percent = (part: number, whole: number) =>
-    whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—';
 
 // ---------------------------------------------------------------------------
 
@@ -149,25 +162,6 @@ const Ranked = ({ rows }: { rows: { label: string; count: number }[] }) => {
     );
 };
 
-/** "From Microsoft Corporation" for companies; ISPs and cloud stay muted. */
-const OrgNote = ({ org, type }: { org: string | null; type: string | null }) => {
-    if (!org) return null;
-    if (type === 'company') {
-        return (
-            <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-primary">
-                <Building2 size={12} aria-hidden />
-                <span className="truncate">From {org}</span>
-            </span>
-        );
-    }
-    return (
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            via {org}
-            {type === 'hosting' && ' (cloud/VPN)'}
-        </span>
-    );
-};
-
 const SourceBadge = ({ source }: { source: string }) => (
     <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
         <Tag size={11} aria-hidden />
@@ -221,10 +215,8 @@ const sourceName = (url: string | null) => {
 
 /** "+12%" against the previous period of the same length. */
 const Delta = ({ now, before }: { now: number; before: number | null }) => {
-    if (before === null) return null;
-    if (before === 0) {
-        return now > 0 ? <span className="text-xs font-medium text-primary">new</span> : null;
-    }
+    // Nothing to compare with (no data in the period before): say nothing.
+    if (before === null || before === 0) return null;
     const change = Math.round(((now - before) / before) * 100);
     if (change === 0) return <span className="text-xs text-muted-foreground">same</span>;
     const up = change > 0;
@@ -266,16 +258,9 @@ const Stat = ({
     </div>
 );
 
-const SectionTitle = ({ id, title, hint }: { id: string; title: string; hint?: string }) => (
-    <div id={id} className="mb-3 mt-10 scroll-mt-32 sm:mb-4 sm:mt-14">
-        <h2 className="font-anton text-2xl leading-none text-foreground sm:text-3xl">{title}</h2>
-        {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
-    </div>
-);
-
 type Bucket = { key: number; views: number; visitors: number };
 
-/** Visitors (solid) and page views (faint) per day, or per hour for 24h. */
+/** People (solid) and page views (faint) per day, or per hour for 24h. */
 const TrafficChart = ({
     buckets,
     label,
@@ -289,19 +274,19 @@ const TrafficChart = ({
         <div>
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-sm bg-primary" aria-hidden /> Visitors
+                    <span className="size-2.5 rounded-sm bg-primary" aria-hidden /> People
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="size-2.5 rounded-sm bg-primary/25" aria-hidden /> Page views
                 </span>
                 <span className="ml-auto">{label}</span>
             </div>
-            <div className="flex h-40 items-end gap-[3px] sm:h-48" role="img" aria-label={`Visitors and page views, ${label}`}>
+            <div className="flex h-40 items-end gap-[3px] sm:h-48" role="img" aria-label={`People and page views, ${label}`}>
                 {buckets.map((b) => (
                     <div
                         key={b.key}
                         className="group relative flex h-full min-w-0 flex-1 items-end"
-                        title={`${b.title}: ${b.visitors} visitor${b.visitors === 1 ? '' : 's'}, ${b.views} page view${b.views === 1 ? '' : 's'}`}
+                        title={`${b.title}: ${b.visitors} ${b.visitors === 1 ? 'person' : 'people'}, ${b.views} page view${b.views === 1 ? '' : 's'}`}
                     >
                         <div
                             className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-primary/20 transition-colors group-hover:bg-primary/30"
@@ -327,176 +312,329 @@ const HOUR = 60 * 60 * 1000;
 /** Pakistan time is UTC+5 all year (no daylight saving). */
 const PK_OFFSET_MS = 5 * HOUR;
 
-const Dashboard = async (range: RangeValue) => {
-    const since = RANGE_START[range]();
-    const inRange = { createdAt: { gte: since } };
-    const rangeLabel = RANGES.find((option) => option.value === range)!.label;
+/** Actions that mean someone reached out. */
+const CONTACT_EVENTS = ['email', 'linkedin', 'upwork'];
 
-    // The period before, same length, for the comparisons ("+12%").
+/** One person, counted once: their network + device when known, else their cookie. */
+const PERSON_SQL = Prisma.sql`COALESCE(
+    "ipHash" || ':' || COALESCE("device", '') || ':' || COALESCE("browser", '') || ':' || COALESCE("os", ''),
+    "visitorId"
+)`;
+
+/** "/projects/crispies" → "Crispies case study". */
+const pageName = (path: string) => {
+    if (path === '/') return 'Home';
+    const project = path.match(/^\/projects\/([^/?#]+)/);
+    if (project) {
+        const slug = project[1].replace(/-/g, ' ');
+        return `${slug.charAt(0).toUpperCase()}${slug.slice(1)} case study`;
+    }
+    const name = path.replace(/^\//, '').replace(/[-/]/g, ' ');
+    return name ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : path;
+};
+
+type SessionRow = Awaited<ReturnType<typeof prisma.session.findMany>>[number];
+type Step =
+    | { kind: 'page'; at: Date; path: string; durationMs: number; scrollPct: number }
+    | { kind: 'event'; at: Date; name: string; label: string | null };
+
+/** Each visit's pages and clicks, in order. */
+const loadSteps = async (sessionIds: string[]) => {
+    const steps = new Map<string, Step[]>();
+    if (!sessionIds.length) return steps;
+    const [visits, events] = await Promise.all([
+        prisma.visit.findMany({
+            where: { sessionId: { in: sessionIds } },
+            orderBy: { createdAt: 'asc' },
+            select: { sessionId: true, path: true, durationMs: true, scrollPct: true, createdAt: true },
+        }),
+        prisma.event.findMany({
+            where: { sessionId: { in: sessionIds } },
+            orderBy: { createdAt: 'asc' },
+            select: { sessionId: true, name: true, label: true, createdAt: true },
+        }),
+    ]);
+    const add = (id: string | null, step: Step) => {
+        if (!id) return;
+        const list = steps.get(id) ?? [];
+        list.push(step);
+        steps.set(id, list);
+    };
+    for (const v of visits) {
+        add(v.sessionId, { kind: 'page', at: v.createdAt, path: v.path, durationMs: v.durationMs, scrollPct: v.scrollPct });
+    }
+    for (const e of events) add(e.sessionId, { kind: 'event', at: e.createdAt, name: e.name, label: e.label });
+    for (const list of steps.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
+    return steps;
+};
+
+/** An IP address, linking to its public details (owner, location) on ipinfo.io. */
+const IpLink = ({ ip }: { ip: string }) => (
+    <a
+        href={`https://ipinfo.io/${encodeURIComponent(ip)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Look up this IP"
+        className="rounded bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+    >
+        {ip}
+    </a>
+);
+
+/** How many steps a card shows before "+ N more". */
+const STEP_LIMIT = 6;
+
+/**
+ * One visit, told as a short story: who (company, tracked link or place),
+ * how they arrived, then each page and click in order.
+ */
+const PersonCard = ({ session, steps, compact }: { session: SessionRow; steps: Step[]; compact?: boolean }) => {
+    const company = session.orgType === 'company' ? session.org : null;
+    const where = [session.city, regionLabel(session.country)].filter(Boolean).join(', ') || 'Unknown location';
+    const contacted = steps.some((s) => s.kind === 'event' && CONTACT_EVENTS.includes(s.name));
+    const shown = compact ? [] : steps.slice(0, STEP_LIMIT);
+    const hidden = compact ? 0 : steps.length - shown.length;
+    const pages = steps.filter((s) => s.kind === 'page').length || session.pageviews;
+
+    return (
+        <li className="rounded-2xl border border-border/60 bg-background-light/70 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+                <span
+                    className={`grid size-10 shrink-0 place-items-center rounded-xl ${company ? 'bg-primary/10 text-primary' : session.source ? 'bg-amber-500/15 text-amber-600' : 'bg-foreground/[0.06] text-muted-foreground'}`}
+                    aria-hidden
+                >
+                    {company ? <Building2 size={18} /> : session.source ? <Tag size={18} /> : <User size={18} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <p className="min-w-0 truncate font-medium text-foreground">
+                            {company ?? (session.source ? `Opened your “${session.source}” link` : `Visitor from ${where}`)}
+                        </p>
+                        <p className="shrink-0 text-right text-xs text-muted-foreground" title={fullTime(session.startedAt)}>
+                            {session.engagedMs > 0 && (
+                                <span className="font-medium tabular-nums text-foreground">
+                                    {duration(session.engagedMs)} on site ·{' '}
+                                </span>
+                            )}
+                            {ago(session.lastSeenAt)}
+                        </p>
+                    </div>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                        {company || session.source ? `${where} · ` : ''}
+                        {[session.device, session.browser].filter(Boolean).join(', ') || 'Unknown device'}
+                        {' · came from '}
+                        {sourceName(session.referrer)}
+                    </p>
+                    {/* The network they browsed from (internet provider, or a
+                        cloud / VPN) and their IP. Companies are the title. */}
+                    {((session.org && !company) || session.ip) && (
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            {session.org && !company && (
+                                <span className="min-w-0 truncate">
+                                    via {session.org}
+                                    {session.orgType === 'hosting' && ' (cloud or VPN)'}
+                                </span>
+                            )}
+                            {session.ip && <IpLink ip={session.ip} />}
+                        </p>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                        <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-muted-foreground">
+                            {pages} page{pages === 1 ? '' : 's'}
+                        </span>
+                        {session.source && company && <SourceBadge source={session.source} />}
+                        {contacted && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
+                                <Mail size={11} aria-hidden /> Got in touch
+                            </span>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {shown.length > 0 && (
+                <ol className="mt-4 space-y-2 border-l border-border/70 pl-4 sm:ml-5">
+                    {shown.map((step, i) => (
+                        <li key={i} className="relative text-sm">
+                            <span
+                                aria-hidden
+                                className={`absolute -left-[21px] top-1.5 size-2.5 rounded-full border-2 border-background ${step.kind === 'event' ? 'bg-primary' : 'bg-foreground/30'}`}
+                            />
+                            {step.kind === 'page' ? (
+                                <p className="flex flex-wrap items-baseline gap-x-2">
+                                    <span className="text-foreground">Read {pageName(step.path)}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        {[
+                                            step.durationMs > 0 && duration(step.durationMs),
+                                            step.scrollPct > 0 && `${step.scrollPct}% of the page`,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </span>
+                                </p>
+                            ) : (
+                                <p className="flex flex-wrap items-baseline gap-x-2 font-medium text-primary">
+                                    {eventLabel(step.name)}
+                                    {step.label && <span className="text-xs font-normal text-muted-foreground">{step.label}</span>}
+                                </p>
+                            )}
+                        </li>
+                    ))}
+                    {hidden > 0 && (
+                        <li className="text-xs text-muted-foreground">+ {hidden} more step{hidden === 1 ? '' : 's'}</li>
+                    )}
+                </ol>
+            )}
+        </li>
+    );
+};
+
+const regionLabel = (code: string | null) => {
+    if (!code || !/^[A-Z]{2}$/.test(code)) return null;
+    try {
+        return regionNames.of(code) ?? code;
+    } catch {
+        return code;
+    }
+};
+
+const EmptyState = ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div className="rounded-2xl border border-dashed border-border/70 p-8 text-center">
+        <p className="font-medium text-foreground">{title}</p>
+        {children && <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">{children}</p>}
+    </div>
+);
+
+const tabHref = (range: RangeValue, tab: TabValue, extra?: Record<string, string>) =>
+    `/admin?${new URLSearchParams({ range, tab, ...extra })}`;
+
+// ===========================================================================
+
+const DashboardFrame = async ({
+    range,
+    tab,
+    children,
+}: {
+    range: RangeValue;
+    tab: TabValue;
+    children: ReactNode;
+}) => {
+    const [pendingCount, ignored] = await Promise.all([
+        prisma.note.count({ where: { status: 'pending' } }),
+        cookies().then((jar) => jar.get('notrack')?.value === '1'),
+    ]);
+
+    const TABS: { value: TabValue; label: string; badge?: number }[] = [
+        { value: 'overview', label: 'Overview' },
+        { value: 'people', label: 'People' },
+        { value: 'traffic', label: 'Traffic' },
+        { value: 'links', label: 'Links' },
+        { value: 'notes', label: 'Notes', badge: pendingCount },
+    ];
+
+    return (
+        <Shell>
+            <header className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Private dashboard</p>
+                    <h1 className="mt-2 font-anton text-4xl leading-none sm:text-5xl">Visitors</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <form action={setIgnoreMe}>
+                        <input type="hidden" name="ignore" value={ignored ? '0' : '1'} />
+                        <CountMeSwitch counting={!ignored} />
+                    </form>
+                    <form action={logout}>
+                        <SignOutButton />
+                    </form>
+                </div>
+            </header>
+
+            {/* Tabs stick just below the site nav while you scroll. */}
+            <div className="sticky top-[72px] z-30 -mx-4 mt-6 border-b border-border/60 bg-background/90 px-4 backdrop-blur-md sm:-mx-6 sm:px-6">
+                <TabNav tabs={TABS} current={tab} />
+            </div>
+
+            {tab !== 'notes' && (
+                <div className="mt-5">
+                    <Toolbar range={range} generatedAt={Date.now()} />
+                </div>
+            )}
+
+            <div className="mt-6">{children}</div>
+        </Shell>
+    );
+};
+
+// ---------------------------------------------------------------- Overview
+
+const OverviewTab = async ({ range }: { range: RangeValue }) => {
+    const since = RANGE_START[range]();
     const span = Date.now() - since.getTime();
     const prevSince = range === 'all' ? null : new Date(since.getTime() - span);
-    const inPrev = prevSince ? { createdAt: { gte: prevSince, lt: since } } : null;
-
-    // Chart buckets: hours for 24h, days for 7/30 days, weeks for all time.
     const bucketMs = range === '24h' ? HOUR : range === 'all' ? 7 * DAY : DAY;
 
+    // The headline numbers for this period and the one before, in one query
+    // per table (three) instead of eleven separate ones.
+    const from = prevSince ?? since;
+
     const [
+        visitRows,
+        sessionRows,
+        eventRows,
         online,
-        rangeVisits,
-        totalVisits,
-        uniqueVisitors,
-        recent,
-        pages,
-        countries,
-        referrers,
-        sources,
-        devices,
-        rating,
-        ratingGroups,
-        companies,
-        orgTypes,
         pendingNotes,
-        recentNotes,
-        sessionCount,
-        bouncedCount,
-        sessionAverages,
-        eventGroups,
-        journeys,
-        ignored,
         chartRows,
         firstVisit,
-        prevVisits,
-        prevUniques,
-        prevSessions,
-        prevEvents,
+        sources,
+        highlights,
     ] = await Promise.all([
-        prisma.presence.findMany({
-            where: { lastSeen: { gte: onlineSince() } },
-            orderBy: { lastSeen: 'desc' },
-            take: 50,
-        }),
-        prisma.visit.count({ where: inRange }),
-        prisma.visit.count(),
-        countUniqueVisitors(since),
-        prisma.visit.findMany({
-            where: inRange,
-            orderBy: { createdAt: 'desc' },
-            take: 100,
-        }),
-        prisma.visit.groupBy({
-            by: ['path'],
-            _count: { _all: true },
-            where: inRange,
-            orderBy: { _count: { path: 'desc' } },
-            take: 8,
-        }),
-        prisma.visit.groupBy({
-            by: ['country'],
-            _count: { _all: true },
-            where: inRange,
-            orderBy: { _count: { country: 'desc' } },
-            take: 8,
-        }),
-        prisma.visit.groupBy({
-            by: ['referrer'],
-            _count: { _all: true },
-            where: inRange,
-            orderBy: { _count: { referrer: 'desc' } },
-            take: 40,
-        }),
-        prisma.visit.groupBy({
-            by: ['source'],
-            _count: { _all: true },
-            _max: { createdAt: true },
-            where: { ...inRange, source: { not: null } },
-            orderBy: { _count: { source: 'desc' } },
-            take: 12,
-        }),
-        prisma.visit.groupBy({
-            by: ['device'],
-            _count: { _all: true },
-            where: inRange,
-            orderBy: { _count: { device: 'desc' } },
-        }),
-        ratingSummary(),
-        prisma.rating.groupBy({ by: ['stars'], _count: { _all: true } }),
-        // Companies whose network visits came from (ISPs and cloud left out).
-        prisma.visit.groupBy({
-            by: ['org'],
-            _count: { _all: true },
-            _sum: { durationMs: true },
-            _max: { createdAt: true },
-            where: { ...inRange, orgType: 'company', org: { not: null } },
-            orderBy: { _count: { org: 'desc' } },
-            take: 15,
-        }),
-        prisma.visit.groupBy({
-            by: ['orgType'],
-            _count: { _all: true },
-            where: { ...inRange, orgType: { not: null } },
-        }),
-        prisma.note.findMany({
-            where: { status: 'pending' },
-            orderBy: { createdAt: 'desc' },
-            take: 50,
-        }),
-        prisma.note.findMany({
-            where: { status: { in: ['approved', 'hidden'] } },
-            orderBy: { createdAt: 'desc' },
-            take: 24,
-        }),
-        prisma.session.count({ where: { startedAt: { gte: since } } }),
-        // A bounce: one page, nothing clicked.
-        prisma.session.count({
-            where: { startedAt: { gte: since }, pageviews: 1, events: 0 },
-        }),
-        prisma.session.aggregate({
-            _avg: { pageviews: true, engagedMs: true },
-            where: { startedAt: { gte: since } },
-        }),
-        prisma.event.groupBy({
-            by: ['name'],
-            _count: { _all: true },
-            where: inRange,
-            orderBy: { _count: { name: 'desc' } },
-        }),
-        prisma.session.findMany({
-            where: { startedAt: { gte: since } },
-            orderBy: { lastSeenAt: 'desc' },
-            take: 12,
-        }),
-        cookies().then((jar) => jar.get('notrack')?.value === '1'),
-        // Page views and people per bucket, bucketed in Pakistan time.
+        prisma.$queryRaw<{ people: bigint; views: bigint; prev_people: bigint; prev_views: bigint; companies: bigint }[]>`
+            SELECT COUNT(DISTINCT ${PERSON_SQL}) FILTER (WHERE "createdAt" >= ${since}) AS people,
+                   COUNT(*) FILTER (WHERE "createdAt" >= ${since}) AS views,
+                   COUNT(DISTINCT ${PERSON_SQL}) FILTER (WHERE "createdAt" < ${since}) AS prev_people,
+                   COUNT(*) FILTER (WHERE "createdAt" < ${since}) AS prev_views,
+                   COUNT(DISTINCT "org") FILTER (WHERE "createdAt" >= ${since} AND "orgType" = 'company') AS companies
+            FROM "Visit" WHERE "createdAt" >= ${from}`,
+        prisma.$queryRaw<{ avg_ms: number | null; total_ms: bigint | null; prev_avg_ms: number | null; link_visits: bigint }[]>`
+            SELECT (AVG("engagedMs") FILTER (WHERE "startedAt" >= ${since} AND "engagedMs" > 0))::float AS avg_ms,
+                   SUM("engagedMs") FILTER (WHERE "startedAt" >= ${since}) AS total_ms,
+                   (AVG("engagedMs") FILTER (WHERE "startedAt" < ${since} AND "engagedMs" > 0))::float AS prev_avg_ms,
+                   COUNT(*) FILTER (WHERE "startedAt" >= ${since} AND "source" IS NOT NULL) AS link_visits
+            FROM "Session" WHERE "startedAt" >= ${from}`,
+        prisma.$queryRaw<{ contacts: bigint; prev_contacts: bigint }[]>`
+            SELECT COUNT(*) FILTER (WHERE "createdAt" >= ${since}) AS contacts,
+                   COUNT(*) FILTER (WHERE "createdAt" < ${since}) AS prev_contacts
+            FROM "Event" WHERE "createdAt" >= ${from} AND "name" IN (${Prisma.join(CONTACT_EVENTS)})`,
+        prisma.presence.count({ where: { lastSeen: { gte: onlineSince() } } }),
+        prisma.note.count({ where: { status: 'pending' } }),
         prisma.$queryRaw<{ bucket: bigint; views: bigint; visitors: bigint }[]>`
             SELECT FLOOR((EXTRACT(EPOCH FROM "createdAt") * 1000 + ${PK_OFFSET_MS}) / ${bucketMs})::bigint AS bucket,
                    COUNT(*) AS views,
-                   COUNT(DISTINCT COALESCE(
-                       "ipHash" || ':' || COALESCE("device", '') || ':' || COALESCE("browser", '') || ':' || COALESCE("os", ''),
-                       "visitorId"
-                   )) AS visitors
+                   COUNT(DISTINCT ${PERSON_SQL}) AS visitors
             FROM "Visit" WHERE "createdAt" >= ${since}
             GROUP BY 1 ORDER BY 1`,
         range === 'all'
             ? prisma.visit.findFirst({ orderBy: { createdAt: 'asc' }, select: { createdAt: true } })
             : Promise.resolve(null),
-        inPrev ? prisma.visit.count({ where: inPrev }) : Promise.resolve(null),
-        prevSince
-            ? prisma.$queryRaw<{ count: bigint }[]>`
-                SELECT COUNT(DISTINCT COALESCE(
-                    "ipHash" || ':' || COALESCE("device", '') || ':' || COALESCE("browser", '') || ':' || COALESCE("os", ''),
-                    "visitorId"
-                )) AS count
-                FROM "Visit" WHERE "createdAt" >= ${prevSince} AND "createdAt" < ${since}`.then((rows) =>
-                  Number(rows[0]?.count ?? 0),
-              )
-            : Promise.resolve(null),
-        prevSince
-            ? prisma.session.count({ where: { startedAt: { gte: prevSince, lt: since } } })
-            : Promise.resolve(null),
-        inPrev ? prisma.event.count({ where: inPrev }) : Promise.resolve(null),
+        prisma.visit.groupBy({
+            by: ['referrer'],
+            _count: { _all: true },
+            where: { createdAt: { gte: since } },
+            orderBy: { _count: { referrer: 'desc' } },
+            take: 40,
+        }),
+        prisma.session.findMany({
+            where: {
+                startedAt: { gte: since },
+                OR: [{ orgType: 'company' }, { source: { not: null } }, { events: { gt: 0 } }],
+            },
+            orderBy: { lastSeenAt: 'desc' },
+            take: 4,
+        }),
     ]);
 
-    // ---- Chart: every bucket in the range, empty ones included ----
+    // Chart: every bucket in the range, empty ones included.
     const byBucket = new Map(chartRows.map((row) => [Number(row.bucket), row]));
     const startMs = range === 'all' && firstVisit ? firstVisit.createdAt.getTime() : since.getTime();
     const firstKey = Math.floor((startMs + PK_OFFSET_MS) / bucketMs);
@@ -516,281 +654,262 @@ const Dashboard = async (range: RangeValue) => {
                     : range === 'all'
                       ? `Week of ${fmt(key, { day: 'numeric', month: 'short' })}`
                       : fmt(key, { weekday: 'short', day: 'numeric', month: 'short' }),
-            axis:
-                range === '24h'
-                    ? fmt(key, { hour: '2-digit', minute: '2-digit' })
-                    : fmt(key, { day: 'numeric', month: 'short' }),
+            axis: range === '24h' ? fmt(key, { hour: '2-digit', minute: '2-digit' }) : fmt(key, { day: 'numeric', month: 'short' }),
         });
     }
 
-    // ---- Sources: referrers grouped by name (LinkedIn app + site = LinkedIn) ----
-    const sourceCounts = new Map<string, number>();
-    for (const row of referrers) {
+    const counts = new Map<string, number>();
+    for (const row of sources) {
         const name = sourceName(row.referrer);
-        sourceCounts.set(name, (sourceCounts.get(name) ?? 0) + row._count._all);
+        counts.set(name, (counts.get(name) ?? 0) + row._count._all);
     }
-    const cameFrom = [...sourceCounts.entries()]
+    const cameFrom = [...counts.entries()]
         .map(([label, count]) => ({ label, count }))
         .sort((a, b) => b.count - a.count)
-        .slice(0, 8);
+        .slice(0, 5);
 
-    // ---- Journeys: each visit's pages and actions, in order ----
-    const journeyIds = journeys.map((session) => session.id);
-    const [journeyVisits, journeyEvents] = journeyIds.length
-        ? await Promise.all([
-              prisma.visit.findMany({
-                  where: { sessionId: { in: journeyIds } },
-                  orderBy: { createdAt: 'asc' },
-                  select: { sessionId: true, path: true, durationMs: true, scrollPct: true, createdAt: true },
-              }),
-              prisma.event.findMany({
-                  where: { sessionId: { in: journeyIds } },
-                  orderBy: { createdAt: 'asc' },
-                  select: { sessionId: true, name: true, label: true, createdAt: true },
-              }),
-          ])
-        : [[], []];
-    type Step =
-        | { kind: 'page'; at: Date; path: string; durationMs: number; scrollPct: number }
-        | { kind: 'event'; at: Date; name: string; label: string | null };
-    const stepsBySession = new Map<string, Step[]>();
-    const addStep = (sessionId: string | null, step: Step) => {
-        if (!sessionId) return;
-        const steps = stepsBySession.get(sessionId) ?? [];
-        steps.push(step);
-        stepsBySession.set(sessionId, steps);
-    };
-    for (const visit of journeyVisits) {
-        addStep(visit.sessionId, { kind: 'page', at: visit.createdAt, path: visit.path, durationMs: visit.durationMs, scrollPct: visit.scrollPct });
-    }
-    for (const event of journeyEvents) {
-        addStep(event.sessionId, { kind: 'event', at: event.createdAt, name: event.name, label: event.label });
-    }
-    for (const steps of stepsBySession.values()) {
-        steps.sort((a, b) => a.at.getTime() - b.at.getTime());
-    }
-
-    const orgCount = (type: string) =>
-        orgTypes.find((row) => row.orgType === type)?._count._all ?? 0;
-    // Pages each company looked at, from the visits on screen.
-    const companyPages = new Map<string, Set<string>>();
-    for (const visit of recent) {
-        if (visit.orgType !== 'company' || !visit.org) continue;
-        const set = companyPages.get(visit.org) ?? new Set<string>();
-        set.add(visit.path);
-        companyPages.set(visit.org, set);
-    }
-
-    // Where each live visitor is, from their latest visit.
-    const latestByVisitor = new Map<string, (typeof recent)[number]>();
-    for (const visit of recent) {
-        if (!latestByVisitor.has(visit.visitorId)) latestByVisitor.set(visit.visitorId, visit);
-    }
-
-    const actionsTotal = eventGroups.reduce((sum, row) => sum + row._count._all, 0);
-    const periodWord = rangeLabel.toLowerCase();
-
-    const SECTIONS = [
-        { id: 'overview', label: 'Overview' },
-        { id: 'activity', label: 'Activity' },
-        { id: 'audience', label: 'Audience' },
-        { id: 'companies', label: 'Companies' },
-        { id: 'notes', label: 'Notes', badge: pendingNotes.length },
-    ];
+    const steps = await loadSteps(highlights.map((s) => s.id));
+    const when =
+        range === '24h' ? 'In the last 24 hours' : range === '7d' ? 'In the last 7 days' : range === '30d' ? 'In the last 30 days' : 'Since tracking began';
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const num = (value: bigint | number | null | undefined) => Number(value ?? 0);
+    const before = (value: number) => (prevSince ? value : null);
+    const v = visitRows[0];
+    const se = sessionRows[0];
+    const ev = eventRows[0];
+    const people = num(v?.people);
+    const prevPeople = before(num(v?.prev_people));
+    const views = num(v?.views);
+    const prevViews = before(num(v?.prev_views));
+    const companyTotal = num(v?.companies);
+    const avgTime = num(se?.avg_ms);
+    const prevAvgTime = before(num(se?.prev_avg_ms));
+    const totalTime = num(se?.total_ms);
+    const linkPeople = num(se?.link_visits);
+    const contacts = num(ev?.contacts);
+    const prevContacts = before(num(ev?.prev_contacts));
 
     return (
-        <Shell>
-            <header className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
-                <div>
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                        Private dashboard
-                    </p>
-                    <h1 className="mt-2 font-anton text-4xl leading-none sm:text-5xl">Visitors</h1>
+        <div className="space-y-6">
+            {/* The headline, in words. */}
+            <p className="max-w-3xl text-xl leading-snug text-foreground sm:text-2xl">
+                {when}, <strong className="font-semibold">{plural(people, 'person', 'people')}</strong> visited your
+                portfolio
+                {companyTotal > 0 && (
+                    <>
+                        , {plural(companyTotal, 'company', 'companies')} among them
+                    </>
+                )}
+                {avgTime > 0 && (
+                    <>
+                        , and stayed <strong className="font-semibold">{duration(avgTime)}</strong> on average
+                    </>
+                )}
+                .{' '}
+                {contacts > 0 ? (
+                    <>
+                        <strong className="font-semibold text-primary">{plural(contacts, 'click', 'clicks')}</strong> to get in touch.
+                    </>
+                ) : (
+                    <span className="text-muted-foreground">Nobody has clicked to get in touch yet.</span>
+                )}
+            </p>
+
+            {/* Things that want your attention, only when there are any. */}
+            {(pendingNotes > 0 || online > 0) && (
+                <div className="flex flex-wrap gap-2">
+                    {pendingNotes > 0 && (
+                        <a
+                            href={tabHref(range, 'notes')}
+                            className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-sm font-medium text-amber-700 transition-colors hover:bg-amber-500/15 dark:text-amber-400"
+                        >
+                            <StickyNote size={15} aria-hidden />
+                            {plural(pendingNotes, 'note', 'notes')} waiting for approval
+                            <ArrowRight size={14} aria-hidden />
+                        </a>
+                    )}
+                    {online > 0 && (
+                        <a
+                            href={tabHref(range, 'people')}
+                            className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15"
+                        >
+                            <LiveDot />
+                            {plural(online, 'person is', 'people are')} on the site right now
+                            <ArrowRight size={14} aria-hidden />
+                        </a>
+                    )}
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    <form action={setIgnoreMe}>
-                        <input type="hidden" name="ignore" value={ignored ? '0' : '1'} />
-                        <ModerateButton
-                            label={ignored ? 'Your visits: not counted' : 'Your visits: counted · stop'}
-                            tone={ignored ? 'neutral' : 'primary'}
-                        />
-                    </form>
-                    <form action={logout}>
-                        <SignOutButton />
-                    </form>
-                </div>
-            </header>
-
-            <Toolbar range={range} generatedAt={Date.now()} />
-
-            {/* A jump to each section. Sticks just below the site nav; the
-                strip above it stops the page showing through around the nav. */}
-            <div className="sticky top-[72px] z-30 -mx-4 mt-4 border-b border-border/50 bg-background/90 px-4 py-2 backdrop-blur-md before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[72px] before:bg-background/90 before:backdrop-blur-md sm:-mx-6 sm:px-6">
-                <SectionNav sections={SECTIONS} />
-            </div>
-
-            {/* ------------------------------------------------ Overview */}
-            <SectionTitle id="overview" title="Overview" hint={`${rangeLabel}, compared with the ${periodWord === 'all time' ? 'start' : 'period before'}.`} />
+            )}
 
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <Stat label="People" value={people} delta={<Delta now={people} before={prevPeople} />} hint="different visitors" />
+                <Stat label="Page views" value={views} delta={<Delta now={views} before={prevViews} />} hint="pages opened" />
                 <Stat
-                    label="Visitors"
-                    value={uniqueVisitors}
-                    delta={<Delta now={uniqueVisitors} before={prevUniques} />}
-                    hint="unique people"
+                    label="Time on site"
+                    value={avgTime ? duration(avgTime) : '—'}
+                    delta={<Delta now={avgTime} before={prevAvgTime} />}
+                    hint={totalTime ? `average per visit · ${longDuration(totalTime)} in total` : 'average per visit'}
                 />
                 <Stat
-                    label="Visits"
-                    value={sessionCount}
-                    delta={<Delta now={sessionCount} before={prevSessions} />}
-                    hint={sessionCount ? `${(sessionAverages._avg.pageviews ?? 0).toFixed(1)} pages per visit` : 'no visits yet'}
-                />
-                <Stat
-                    label="Page views"
-                    value={rangeVisits}
-                    delta={<Delta now={rangeVisits} before={prevVisits} />}
-                    hint={`${totalVisits} all time`}
-                />
-                <Stat
-                    label="Actions"
-                    value={actionsTotal}
-                    delta={<Delta now={actionsTotal} before={prevEvents} />}
-                    hint="emails, LinkedIn, resume…"
+                    label="Got in touch"
+                    value={contacts}
+                    delta={<Delta now={contacts} before={prevContacts} />}
+                    hint="email, LinkedIn or Upwork"
                 />
             </div>
-
-            <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-4">
-                <Panel title="Traffic" className="lg:col-span-2">
-                    <TrafficChart buckets={buckets} label={range === '24h' ? 'per hour' : range === 'all' ? 'per week' : 'per day'} />
-                </Panel>
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-2">
-                    <Stat label="Online now" value={online.length} live hint={online.length ? 'see Activity' : 'nobody right now'} />
-                    <Stat label="Time on screen" value={duration(sessionAverages._avg.engagedMs ?? 0)} hint="average per visit" />
-                    <Stat label="Bounce rate" value={percent(bouncedCount, sessionCount)} hint="one page, nothing clicked" />
-                    <Stat
-                        label="Rating"
-                        value={
-                            rating.count ? (
-                                <span className="inline-flex items-center gap-1.5">
-                                    {rating.average.toFixed(1)}
-                                    <Star size={20} className="fill-primary text-primary" aria-hidden />
-                                </span>
-                            ) : (
-                                '—'
-                            )
-                        }
-                        hint={`${rating.count} rating${rating.count === 1 ? '' : 's'}, all time`}
-                    />
-                </div>
-            </div>
-
-            {/* ------------------------------------------------ Activity */}
-            <SectionTitle id="activity" title="Activity" hint="Who is here, and what each visit did, in order." />
 
             <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
-                <div className="grid grid-cols-1 gap-3 sm:gap-4">
-                    <Panel title="On the site right now">
-                        {online.length ? (
-                            <ul className="space-y-3 text-sm">
-                                {online.map((person) => {
-                                    const last = latestByVisitor.get(person.visitorId);
-                                    return (
-                                        <li key={person.visitorId} className="flex items-start justify-between gap-4">
-                                            <span className="min-w-0">
-                                                <span className="block truncate text-foreground">
-                                                    {place(last?.country ?? null, last?.city ?? null)}
-                                                </span>
-                                                <span className="block truncate text-xs text-muted-foreground">
-                                                    {person.path} · {last?.device ?? '—'}
-                                                </span>
-                                                <OrgNote org={last?.org ?? null} type={last?.orgType ?? null} />
-                                                {last?.source && (
-                                                    <span className="mt-1 block">
-                                                        <SourceBadge source={last.source} />
-                                                    </span>
-                                                )}
-                                            </span>
-                                            <span className="shrink-0 text-xs text-muted-foreground">{ago(person.lastSeen)}</span>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        ) : (
-                            <p className="text-sm text-muted-foreground">Nobody right now.</p>
-                        )}
-                    </Panel>
-                    <Panel title="What visitors did">
-                        <Ranked rows={eventGroups.map((row) => ({ label: eventLabel(row.name), count: row._count._all }))} />
-                    </Panel>
-                </div>
-
-                <Panel title={`Visitor journeys · latest ${journeys.length}`} className="lg:col-span-2">
-                    {journeys.length ? (
-                        <ul className="divide-y divide-border/50">
-                            {journeys.map((session) => {
-                                const steps = stepsBySession.get(session.id) ?? [];
-                                const acted = steps.some((step) => step.kind === 'event');
-                                return (
-                                    <li key={session.id} className="py-4 text-sm first:pt-0 last:pb-0">
-                                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                                            <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
-                                                {acted && <span className="size-1.5 shrink-0 rounded-full bg-primary" title="Took an action" aria-hidden />}
-                                                {place(session.country, session.city)}
-                                            </span>
-                                            <span className="shrink-0 text-xs text-muted-foreground" title={fullTime(session.startedAt)}>
-                                                {ago(session.lastSeenAt)} · {duration(session.engagedMs)} on screen
-                                            </span>
-                                        </div>
-                                        <OrgNote org={session.org} type={session.orgType} />
-                                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                                            {[session.device, session.browser].filter(Boolean).join(' · ')}
-                                            {' · from '}
-                                            {sourceName(session.referrer)}
-                                            {session.source && <SourceBadge source={session.source} />}
-                                        </p>
-                                        <ol className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-                                            {steps.map((step, i) => (
-                                                <li key={i} className="flex items-center gap-1.5">
-                                                    {i > 0 && <ArrowRight size={11} className="text-muted-foreground/60" aria-hidden />}
-                                                    {step.kind === 'page' ? (
-                                                        <span className="rounded-md bg-foreground/[0.05] px-2 py-1 text-foreground">
-                                                            {step.path}
-                                                            <span className="text-muted-foreground">
-                                                                {step.durationMs > 0 && ` · ${duration(step.durationMs)}`}
-                                                                {step.scrollPct > 0 && ` · ${step.scrollPct}%`}
-                                                            </span>
-                                                        </span>
-                                                    ) : (
-                                                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary">
-                                                            <MousePointerClick size={11} aria-hidden />
-                                                            {eventLabel(step.name)}
-                                                            {step.label && <span className="font-normal opacity-80">· {step.label}</span>}
-                                                        </span>
-                                                    )}
-                                                </li>
-                                            ))}
-                                        </ol>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            No visits in this range yet. Each visit shows here as its pages and clicks, in order.
+                <Panel title="Visitors over time" className="lg:col-span-2">
+                    <TrafficChart buckets={buckets} label={range === '24h' ? 'per hour' : range === 'all' ? 'per week' : 'per day'} />
+                </Panel>
+                <Panel title="Where they came from">
+                    <Ranked rows={cameFrom} />
+                    {linkPeople > 0 && (
+                        <p className="mt-4 text-xs text-muted-foreground">
+                            {plural(linkPeople, 'visit', 'visits')} through your tracked links.
                         </p>
                     )}
                 </Panel>
             </div>
 
-            {/* ------------------------------------------------ Audience */}
-            <SectionTitle id="audience" title="Audience" hint="Where people come from and what they read." />
+            <section>
+                <div className="mb-3 flex items-baseline justify-between gap-4">
+                    <h2 className="text-lg font-semibold text-foreground">Worth a look</h2>
+                    <a href={tabHref(range, 'people')} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                        All people <ArrowRight size={14} aria-hidden />
+                    </a>
+                </div>
+                {highlights.length ? (
+                    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        {highlights.map((session) => (
+                            <PersonCard key={session.id} session={session} steps={steps.get(session.id) ?? []} compact />
+                        ))}
+                    </ul>
+                ) : (
+                    <EmptyState title="No standout visits yet">
+                        Visits from company networks, through your tracked links, or where someone clicked to get in
+                        touch show up here.
+                    </EmptyState>
+                )}
+            </section>
+        </div>
+    );
+};
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+// ---------------------------------------------------------------- People
+
+type WhoFilter = 'all' | 'companies' | 'links' | 'contacted';
+
+const WHO_FILTERS: { value: WhoFilter; label: string }[] = [
+    { value: 'all', label: 'Everyone' },
+    { value: 'companies', label: 'Companies' },
+    { value: 'links', label: 'Tracked links' },
+    { value: 'contacted', label: 'Took action' },
+];
+
+const PeopleTab = async ({ range, who }: { range: RangeValue; who: WhoFilter }) => {
+    const since = RANGE_START[range]();
+    const filter =
+        who === 'companies'
+            ? { orgType: 'company' }
+            : who === 'links'
+              ? { source: { not: null } }
+              : who === 'contacted'
+                ? { events: { gt: 0 } }
+                : {};
+
+    const [sessions, online] = await Promise.all([
+        prisma.session.findMany({
+            where: { startedAt: { gte: since }, ...filter },
+            orderBy: { lastSeenAt: 'desc' },
+            take: 30,
+        }),
+        prisma.presence.findMany({
+            where: { lastSeen: { gte: onlineSince() } },
+            orderBy: { lastSeen: 'desc' },
+            take: 20,
+        }),
+    ]);
+    const steps = await loadSteps(sessions.map((s) => s.id));
+
+    return (
+        <div className="space-y-6">
+            {online.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-primary/30 bg-primary/[0.06] px-4 py-3 text-sm">
+                    <span className="inline-flex items-center gap-2 font-medium text-primary">
+                        <LiveDot /> {online.length} on the site now
+                    </span>
+                    <span className="text-muted-foreground">
+                        reading {[...new Set(online.map((p) => pageName(p.path)))].join(', ')}
+                    </span>
+                </div>
+            )}
+
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+                {WHO_FILTERS.map((option) => (
+                    <a
+                        key={option.value}
+                        href={tabHref(range, 'people', { who: option.value })}
+                        aria-current={who === option.value ? 'true' : undefined}
+                        className={`inline-flex h-9 items-center rounded-full px-4 text-sm transition-colors ${who === option.value ? 'bg-foreground text-background' : 'bg-foreground/[0.05] text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {option.label}
+                    </a>
+                ))}
+            </div>
+
+            {sessions.length ? (
+                <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                    {sessions.map((session) => (
+                        <PersonCard key={session.id} session={session} steps={steps.get(session.id) ?? []} />
+                    ))}
+                </ul>
+            ) : (
+                <EmptyState title="Nobody here yet">
+                    {who === 'all'
+                        ? 'No visits in this time range.'
+                        : 'No visits match this filter in this time range. Try a longer range.'}
+                </EmptyState>
+            )}
+            {sessions.length === 30 && (
+                <p className="text-center text-xs text-muted-foreground">Showing the latest 30 visits.</p>
+            )}
+        </div>
+    );
+};
+
+// ---------------------------------------------------------------- Traffic
+
+const TrafficTab = async ({ range }: { range: RangeValue }) => {
+    const since = RANGE_START[range]();
+    const inRange = { createdAt: { gte: since } };
+    const [referrers, pages, countries, devices, recent] = await Promise.all([
+        prisma.visit.groupBy({ by: ['referrer'], _count: { _all: true }, where: inRange, orderBy: { _count: { referrer: 'desc' } }, take: 40 }),
+        prisma.visit.groupBy({ by: ['path'], _count: { _all: true }, where: inRange, orderBy: { _count: { path: 'desc' } }, take: 8 }),
+        prisma.visit.groupBy({ by: ['country'], _count: { _all: true }, where: inRange, orderBy: { _count: { country: 'desc' } }, take: 8 }),
+        prisma.visit.groupBy({ by: ['device'], _count: { _all: true }, where: inRange, orderBy: { _count: { device: 'desc' } } }),
+        prisma.visit.findMany({ where: inRange, orderBy: { createdAt: 'desc' }, take: 100 }),
+    ]);
+
+    const counts = new Map<string, number>();
+    for (const row of referrers) {
+        const name = sourceName(row.referrer);
+        counts.set(name, (counts.get(name) ?? 0) + row._count._all);
+    }
+    const cameFrom = [...counts.entries()]
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+
+    return (
+        <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Counted in page views.</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
                 <Panel title="Came from">
                     <Ranked rows={cameFrom} />
                 </Panel>
-                <Panel title="Top pages">
-                    <Ranked rows={pages.map((row) => ({ label: row.path, count: row._count._all }))} />
+                <Panel title="Most read pages">
+                    <Ranked rows={pages.map((row) => ({ label: pageName(row.path), count: row._count._all }))} />
                 </Panel>
                 <Panel title="Countries">
                     <Ranked rows={countries.map((row) => ({ label: countryLabel(row.country), count: row._count._all }))} />
@@ -800,166 +919,192 @@ const Dashboard = async (range: RangeValue) => {
                 </Panel>
             </div>
 
-            <details className="group mt-3 rounded-2xl border border-border/60 bg-background-light/70 sm:mt-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-[11px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground sm:p-5 [&::-webkit-details-marker]:hidden">
-                    Every page view · {periodWord} ({recent.length}
+            <details className="group rounded-2xl border border-border/60 bg-background-light/70">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium text-foreground transition-colors hover:text-primary sm:p-5 [&::-webkit-details-marker]:hidden">
+                    Every page view ({recent.length}
                     {recent.length === 100 ? '+' : ''})
-                    <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden />
+                    <ChevronDown size={16} className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
                 </summary>
                 <div className="px-4 pb-4 sm:px-5 sm:pb-5">
                     {recent.length ? (
-                        <>
-                            {/* Phones: one card per visit (a wide table only scrolled sideways). */}
-                            <ul className="divide-y divide-border/50 md:hidden">
-                                {recent.map((visit) => (
-                                    <li key={visit.id} className="py-3 text-sm first:pt-0">
-                                        <div className="flex items-baseline justify-between gap-3">
-                                            <span className="truncate font-medium text-foreground">{visit.path}</span>
-                                            <span className="shrink-0 text-xs text-muted-foreground" title={fullTime(visit.createdAt)}>
-                                                {ago(visit.createdAt)}
-                                            </span>
-                                        </div>
-                                        <p className="mt-0.5 text-muted-foreground">{place(visit.country, visit.city)}</p>
-                                        <OrgNote org={visit.org} type={visit.orgType} />
-                                        <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {[visit.device, visit.browser, visit.os].filter(Boolean).join(' · ')}
-                                            {' · from '}
-                                            {sourceName(visit.referrer)}
-                                            {' · '}
-                                            {duration(visit.durationMs)}
-                                            {visit.scrollPct > 0 && ` · read ${visit.scrollPct}%`}
-                                        </p>
-                                        {visit.source && (
-                                            <span className="mt-1.5 block">
-                                                <SourceBadge source={visit.source} />
-                                            </span>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-
-                            <div className="hidden md:block">
-                                <table className="w-full text-left text-sm">
-                                    <thead className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                                        <tr>
-                                            <th className="pb-3 font-normal">When</th>
-                                            <th className="pb-3 font-normal">Page</th>
-                                            <th className="pb-3 font-normal">Where</th>
-                                            <th className="pb-3 font-normal">Device</th>
-                                            <th className="pb-3 font-normal">From</th>
-                                            <th className="pb-3 text-right font-normal">Time</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-border/50">
-                                        {recent.map((visit) => (
-                                            <tr key={visit.id} className="transition-colors hover:bg-foreground/[0.03]">
-                                                <td className="py-2.5 pr-4 text-muted-foreground" title={fullTime(visit.createdAt)}>
-                                                    {ago(visit.createdAt)}
-                                                </td>
-                                                <td className="py-2.5 pr-4 text-foreground">{visit.path}</td>
-                                                <td className="py-2.5 pr-4">
-                                                    {place(visit.country, visit.city)}
-                                                    <OrgNote org={visit.org} type={visit.orgType} />
-                                                </td>
-                                                <td className="py-2.5 pr-4 text-muted-foreground">
-                                                    {[visit.device, visit.browser, visit.os].filter(Boolean).join(' · ')}
-                                                </td>
-                                                <td className="py-2.5 pr-4 text-muted-foreground">
-                                                    <span className="flex flex-wrap items-center gap-1.5">
-                                                        {sourceName(visit.referrer)}
-                                                        {visit.source && <SourceBadge source={visit.source} />}
-                                                    </span>
-                                                </td>
-                                                <td className="py-2.5 text-right tabular-nums text-muted-foreground">
-                                                    {duration(visit.durationMs)}
-                                                    {visit.scrollPct > 0 && (
-                                                        <span className="block text-xs">read {visit.scrollPct}%</span>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">No visits in this range.</p>
-                    )}
-                </div>
-            </details>
-
-            {/* ------------------------------------------------ Companies */}
-            <SectionTitle id="companies" title="Companies & links" hint="Office networks that visited, and who opened your tracking links." />
-
-            <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-5">
-                <Panel title="Companies" className="lg:col-span-3">
-                    {companies.length ? (
-                        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {companies.map((row) => {
-                                const visited = [...(companyPages.get(row.org ?? '') ?? [])];
-                                return (
-                                    <li key={row.org} className="flex items-start gap-3 rounded-xl bg-foreground/[0.03] p-3">
-                                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                                            <Building2 size={17} aria-hidden />
+                        <ul className="divide-y divide-border/50">
+                            {recent.map((visit) => (
+                                <li key={visit.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5 text-sm">
+                                    <span className="min-w-0 text-foreground">
+                                        {pageName(visit.path)}
+                                        <span className="ml-2 text-xs text-muted-foreground">
+                                            {place(visit.country, visit.city)} · {visit.device ?? '—'} · from {sourceName(visit.referrer)}
+                                            {visit.org && ` · ${visit.org}`}
+                                            {visit.ip && ` · ${visit.ip}`}
                                         </span>
-                                        <span className="min-w-0 text-sm">
-                                            <span className="block truncate font-medium text-foreground">{row.org}</span>
-                                            <span className="block text-xs text-muted-foreground">
-                                                {row._count._all} view{row._count._all === 1 ? '' : 's'}
-                                                {' · '}
-                                                {duration(row._sum.durationMs ?? 0)}
-                                                {row._max.createdAt && ` · ${ago(row._max.createdAt)}`}
-                                            </span>
-                                            {visited.length > 0 && (
-                                                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{visited.join(', ')}</span>
-                                            )}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            No company networks yet. Visits from offices show up here by name.
-                        </p>
-                    )}
-                    {(orgCount('isp') > 0 || orgCount('hosting') > 0) && (
-                        <p className="mt-3 text-xs text-muted-foreground">
-                            Not listed: {orgCount('isp')} view{orgCount('isp') === 1 ? '' : 's'} from home or mobile internet
-                            {orgCount('hosting') > 0 && `, ${orgCount('hosting')} from cloud or VPN networks`}.
-                        </p>
-                    )}
-                </Panel>
-
-                <Panel title="Tracking links" className="lg:col-span-2">
-                    <LinkBuilder />
-                    {sources.length > 0 && (
-                        <ul className="mt-5 divide-y divide-border/50 border-t border-border/50 text-sm">
-                            {sources.map((row) => (
-                                <li key={row.source} className="flex items-center justify-between gap-3 py-2.5">
-                                    <SourceBadge source={row.source ?? ''} />
-                                    <span className="text-xs text-muted-foreground">
-                                        {row._count._all} view{row._count._all === 1 ? '' : 's'}
-                                        {row._max.createdAt && ` · last ${ago(row._max.createdAt)}`}
+                                    </span>
+                                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={fullTime(visit.createdAt)}>
+                                        {duration(visit.durationMs)}
+                                        {visit.scrollPct > 0 && ` · ${visit.scrollPct}%`} · {ago(visit.createdAt)}
                                     </span>
                                 </li>
                             ))}
                         </ul>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">No page views in this range.</p>
+                    )}
+                </div>
+            </details>
+        </div>
+    );
+};
+
+// ---------------------------------------------------------------- Links & companies
+
+const LinksTab = async ({ range }: { range: RangeValue }) => {
+    const since = RANGE_START[range]();
+    const inRange = { createdAt: { gte: since } };
+    const [sources, companies, orgTypes, companyVisits] = await Promise.all([
+        prisma.session.groupBy({
+            by: ['source'],
+            _count: { _all: true },
+            _sum: { pageviews: true, events: true },
+            _max: { lastSeenAt: true },
+            where: { startedAt: { gte: since }, source: { not: null } },
+            orderBy: { _max: { lastSeenAt: 'desc' } },
+        }),
+        prisma.visit.groupBy({
+            by: ['org'],
+            _count: { _all: true },
+            _sum: { durationMs: true },
+            _max: { createdAt: true },
+            where: { ...inRange, orgType: 'company', org: { not: null } },
+            orderBy: { _max: { createdAt: 'desc' } },
+            take: 30,
+        }),
+        prisma.visit.groupBy({ by: ['orgType'], _count: { _all: true }, where: { ...inRange, orgType: { not: null } } }),
+        prisma.visit.findMany({
+            where: { ...inRange, orgType: 'company', org: { not: null } },
+            select: { org: true, path: true },
+            take: 300,
+        }),
+    ]);
+    const pagesByOrg = new Map<string, Set<string>>();
+    for (const v of companyVisits) {
+        const set = pagesByOrg.get(v.org!) ?? new Set<string>();
+        set.add(pageName(v.path));
+        pagesByOrg.set(v.org!, set);
+    }
+    const orgCount = (type: string) => orgTypes.find((row) => row.orgType === type)?._count._all ?? 0;
+
+    return (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+            <div className="space-y-4 lg:col-span-2">
+                <Panel title="Share a tracked link">
+                    <p className="mb-4 text-sm text-muted-foreground">
+                        Sending your portfolio to someone? Make a link just for them. When they open it, you see it
+                        here and under People, even if they come back later on their own.
+                    </p>
+                    <LinkBuilder />
+                </Panel>
+                <Panel title="Your tracked links">
+                    {sources.length ? (
+                        <ul className="divide-y divide-border/50">
+                            {sources.map((row) => (
+                                <li key={row.source} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                                    <SourceBadge source={row.source ?? ''} />
+                                    <span className="text-right text-xs text-muted-foreground">
+                                        opened {row._count._all}×{' · '}
+                                        {row._sum.pageviews ?? 0} pages
+                                        {(row._sum.events ?? 0) > 0 && ` · ${row._sum.events} clicks`}
+                                        {row._max.lastSeenAt && <span className="block">last {ago(row._max.lastSeenAt)}</span>}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">None opened in this time range.</p>
                     )}
                 </Panel>
             </div>
 
-            {/* ------------------------------------------------ Notes */}
-            <SectionTitle
-                id="notes"
-                title="Notes"
-                hint={pendingNotes.length ? `${pendingNotes.length} waiting for your approval.` : 'Nothing waiting. New notes show here before they go on the wall.'}
-            />
+            <Panel title="Companies that visited" className="lg:col-span-3">
+                <p className="-mt-2 mb-4 text-sm text-muted-foreground">
+                    Named from the office network a visit came from. Home and mobile internet is left out.
+                </p>
+                {companies.length ? (
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {companies.map((row) => (
+                            <li key={row.org} className="flex items-start gap-3 rounded-xl bg-foreground/[0.03] p-3">
+                                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                                    <Building2 size={17} aria-hidden />
+                                </span>
+                                <span className="min-w-0 text-sm">
+                                    <span className="block truncate font-medium text-foreground">{row.org}</span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {row._count._all} page{row._count._all === 1 ? '' : 's'}
+                                        {(row._sum.durationMs ?? 0) > 0 && ` · ${duration(row._sum.durationMs ?? 0)}`}
+                                        {row._max.createdAt && ` · ${ago(row._max.createdAt)}`}
+                                    </span>
+                                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                        {[...(pagesByOrg.get(row.org ?? '') ?? [])].join(', ')}
+                                    </span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <EmptyState title="No company networks yet">Visits from offices show up here by name.</EmptyState>
+                )}
+                {(orgCount('isp') > 0 || orgCount('hosting') > 0) && (
+                    <p className="mt-4 text-xs text-muted-foreground">
+                        Not listed: {orgCount('isp')} page views from home or mobile internet
+                        {orgCount('hosting') > 0 && `, ${orgCount('hosting')} from cloud or VPN networks`}.
+                    </p>
+                )}
+            </Panel>
+        </div>
+    );
+};
 
-            {pendingNotes.length > 0 && <NoteGrid notes={pendingNotes} />}
+// ---------------------------------------------------------------- Notes
 
-            <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-3">
-                <Panel title="Ratings · all time">
+const NotesTab = async () => {
+    const [pending, published, rating, ratingGroups] = await Promise.all([
+        prisma.note.findMany({ where: { status: 'pending' }, orderBy: { createdAt: 'desc' }, take: 50 }),
+        prisma.note.findMany({ where: { status: { in: ['approved', 'hidden'] } }, orderBy: { createdAt: 'desc' }, take: 48 }),
+        ratingSummary(),
+        prisma.rating.groupBy({ by: ['stars'], _count: { _all: true } }),
+    ]);
+
+    return (
+        <div className="space-y-8">
+            <section>
+                <h2 className="mb-1 text-lg font-semibold text-foreground">Waiting for you</h2>
+                <p className="mb-4 text-sm text-muted-foreground">
+                    New notes stay off the wall until you approve them.
+                </p>
+                {pending.length ? (
+                    <NoteGrid notes={pending} />
+                ) : (
+                    <EmptyState title="All caught up">No notes waiting for approval.</EmptyState>
+                )}
+            </section>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <section className="lg:col-span-2">
+                    <h2 className="mb-4 text-lg font-semibold text-foreground">
+                        On the wall and hidden <span className="text-muted-foreground">({published.length})</span>
+                    </h2>
+                    {published.length ? (
+                        <NoteGrid notes={published} columns="md:grid-cols-2" />
+                    ) : (
+                        <p className="text-sm text-muted-foreground">None yet.</p>
+                    )}
+                </section>
+                <Panel title="Star ratings" className="self-start">
+                    <p className="mb-4 flex items-center gap-2 text-3xl font-semibold tabular-nums text-foreground">
+                        {rating.count ? rating.average.toFixed(1) : '—'}
+                        <Star size={22} className="fill-primary text-primary" aria-hidden />
+                        <span className="text-sm font-normal text-muted-foreground">
+                            from {rating.count} rating{rating.count === 1 ? '' : 's'}
+                        </span>
+                    </p>
                     <Ranked
                         rows={[5, 4, 3, 2, 1].map((stars) => ({
                             label: '★'.repeat(stars),
@@ -967,21 +1112,8 @@ const Dashboard = async (range: RangeValue) => {
                         }))}
                     />
                 </Panel>
-                <details className="group rounded-2xl border border-border/60 bg-background-light/70 lg:col-span-2">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-[11px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground sm:p-5 [&::-webkit-details-marker]:hidden">
-                        Published and hidden notes ({recentNotes.length})
-                        <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden />
-                    </summary>
-                    <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-                        {recentNotes.length ? (
-                            <NoteGrid notes={recentNotes} columns="md:grid-cols-2" />
-                        ) : (
-                            <p className="text-sm text-muted-foreground">None yet.</p>
-                        )}
-                    </div>
-                </details>
             </div>
-        </Shell>
+        </div>
     );
 };
 
@@ -993,7 +1125,7 @@ const NoteGrid = ({ notes, columns = 'md:grid-cols-2 lg:grid-cols-3' }: { notes:
         {notes.map((note) => (
             <li
                 key={note.id}
-                className={`flex flex-col gap-3 rounded-xl border p-4 text-sm ${note.status === 'pending' ? 'border-primary/40 bg-primary/[0.04]' : 'border-border/60 bg-foreground/[0.02]'}`}
+                className={`flex flex-col gap-3 rounded-xl border p-4 text-sm ${note.status === 'pending' ? 'border-amber-500/40 bg-amber-500/[0.05]' : 'border-border/60 bg-foreground/[0.02]'}`}
             >
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span
@@ -1006,7 +1138,7 @@ const NoteGrid = ({ notes, columns = 'md:grid-cols-2 lg:grid-cols-3' }: { notes:
                     <span
                         className={`ml-auto rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] ${note.status === 'approved' ? 'bg-primary/10 text-primary' : note.status === 'hidden' ? 'bg-foreground/[0.06]' : 'bg-amber-500/15 text-amber-600'}`}
                     >
-                        {note.status === 'pending' ? 'waiting' : note.status}
+                        {note.status === 'pending' ? 'waiting' : note.status === 'approved' ? 'on the wall' : 'hidden'}
                     </span>
                 </div>
                 {note.flag && <p className="text-xs font-medium text-amber-600">⚠ Held back: {note.flag}</p>}
@@ -1015,7 +1147,7 @@ const NoteGrid = ({ notes, columns = 'md:grid-cols-2 lg:grid-cols-3' }: { notes:
                     {note.status !== 'approved' && (
                         <form action={approveNote}>
                             <input type="hidden" name="id" value={note.id} />
-                            <ModerateButton label="Approve" tone="primary" />
+                            <ModerateButton label="Put on the wall" tone="primary" />
                         </form>
                     )}
                     {note.status !== 'hidden' && (
@@ -1034,10 +1166,12 @@ const NoteGrid = ({ notes, columns = 'md:grid-cols-2 lg:grid-cols-3' }: { notes:
     </ul>
 );
 
+const TAB_VALUES: TabValue[] = ['overview', 'people', 'traffic', 'links', 'notes'];
+
 export default async function AdminPage({
     searchParams,
 }: {
-    searchParams: Promise<{ range?: string }>;
+    searchParams: Promise<{ range?: string; tab?: string; who?: string }>;
 }) {
     const missing = [
         !dbConfigured() && 'DATABASE_URL',
@@ -1050,22 +1184,39 @@ export default async function AdminPage({
 
     if (!(await isAdmin())) return <LoginForm />;
 
-    const { range: rawRange } = await searchParams;
-    const range: RangeValue = RANGES.some((option) => option.value === rawRange)
-        ? (rawRange as RangeValue)
+    const params = await searchParams;
+    const range: RangeValue = RANGES.some((option) => option.value === params.range)
+        ? (params.range as RangeValue)
         : '7d';
+    const tab: TabValue = TAB_VALUES.includes(params.tab as TabValue) ? (params.tab as TabValue) : 'overview';
+    const who: WhoFilter = WHO_FILTERS.some((f) => f.value === params.who) ? (params.who as WhoFilter) : 'all';
+
+    // Every query runs here (tabs are called as functions, not rendered
+    // later), so a failure can be caught. Neon's free tier sleeps when idle;
+    // the first queries after a pause can fail while it wakes: one retry.
+    const render = async () => {
+        const body =
+            tab === 'people'
+                ? await PeopleTab({ range, who })
+                : tab === 'traffic'
+                  ? await TrafficTab({ range })
+                  : tab === 'links'
+                    ? await LinksTab({ range })
+                    : tab === 'notes'
+                      ? await NotesTab()
+                      : await OverviewTab({ range });
+        return DashboardFrame({ range, tab, children: body });
+    };
 
     try {
-        // Neon's free tier sleeps when idle; the first queries after a pause
-        // can fail while it wakes. One retry covers that.
-        return await Dashboard(range).catch(() => Dashboard(range));
+        return await render().catch(() => render());
     } catch (error) {
         console.error('[admin] dashboard query failed:', error);
         return (
             <Shell>
                 <p className="mx-auto max-w-lg text-sm text-muted-foreground">
-                    Could not read the database. If this is a new database, create
-                    the tables once with <code>pnpm db:push</code>.
+                    Could not read the database. If this is a new database, create the tables once with{' '}
+                    <code>pnpm db:push</code>.
                 </p>
             </Shell>
         );

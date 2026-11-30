@@ -1,19 +1,3 @@
-@font-face {
-    font-family: 'Anton';
-    src: url('/fonts/Anton-Regular.ttf') format('truetype');
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: 'Roboto Flex';
-    src: url('/fonts/RobotoFlex-Variable.ttf') format('truetype');
-    font-weight: 100 1000;
-    font-style: normal;
-    font-display: swap;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -54,9 +38,11 @@
         --chart-4: 280 65% 60%;
         --chart-5: 340 75% 55%;
 
-        --font-anton: 'Anton', 'Arial Black', 'Avenir Next', 'Segoe UI',
-            sans-serif;
-        --font-roboto-flex: 'Roboto Flex', 'Segoe UI', Arial, sans-serif;
+        /* The -face variables come from next/font (layout.tsx). */
+        --font-anton: var(--font-anton-face), 'Anton', 'Arial Black',
+            'Avenir Next', 'Segoe UI', sans-serif;
+        --font-roboto-flex: var(--font-roboto-flex-face), 'Roboto Flex',
+            'Segoe UI', Arial, sans-serif;
     }
 
     html[data-theme='light'] {
@@ -493,4 +479,94 @@ html[data-theme='light'] #avatar-assistant-panel {
     html {
         font-size: 112.5%;
     }
+}
+
+/* ---- Preloader ------------------------------------------------------------
+   The name's letters rise in pure CSS, from the very first paint: they no
+   longer wait for the page's JavaScript to load and start (seconds on a slow
+   phone). Preloader.tsx then lifts the curtain. */
+@keyframes preloader-letter {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+.name-text span {
+    animation: preloader-letter 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 35ms + 80ms);
+}
+
+/* Later pages in the same visit: just the short lift, no name. */
+html[data-returning] .name-text {
+    display: none;
+}
+
+/* Safety net: if the script never runs (blocked, crashed), the curtain still
+   clears instead of covering the site for good. */
+@keyframes preloader-failsafe {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+.preloader-root {
+    animation: preloader-failsafe 300ms linear 8s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .name-text span {
+        animation-duration: 1ms;
+        animation-delay: 0ms;
+    }
+}
+
+/* ---- Background dots (ParticleBackground) --------------------------------
+   Pure CSS, transform and opacity only, so the GPU runs them. */
+@keyframes particle-fall {
+    from {
+        transform: translateY(0);
+        opacity: var(--o, 0.5);
+    }
+    to {
+        transform: translateY(100vh);
+        opacity: 0;
+    }
+}
+
+.particle-dot {
+    opacity: var(--o, 0.5);
+    animation: particle-fall linear infinite;
+    will-change: transform, opacity;
+}
+
+/* Phones: half the dots. */
+@media (max-width: 767px) {
+    .particle-dot:nth-child(2n) {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .particle-dot {
+        animation: none;
+    }
+}
+
+/* ---- Lite mode (lib/device.ts): low-end devices -------------------------
+   No floating dots, and no backdrop blur: blur is re-computed on every
+   scroll frame and is the costliest effect on a weak GPU. Surfaces that
+   relied on it keep their own (near-solid) background colour. */
+html[data-lite] .particle-field {
+    display: none;
+}
+
+html[data-lite] *,
+html[data-lite] *::before,
+html[data-lite] *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }

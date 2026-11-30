@@ -1,5 +1,6 @@
 'use client';
 import Button from '@/components/Button';
+import TransitionLink from '@/components/TransitionLink';
 import LiveCounter from '@/components/analytics/LiveCounter';
 import RatingStars from '@/components/analytics/RatingStars';
 import NotesWall from '@/components/notes/NotesWall';
@@ -169,8 +170,15 @@ const Footer = () => {
                     className="w-full flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-muted-foreground/20"
                 >
                     <div className="flex flex-col items-center gap-2 md:items-start">
-                        <span className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
+                        <span className="flex items-center gap-3 text-xs uppercase tracking-[0.25em] text-muted-foreground">
                             Husnain Maroof © {new Date().getFullYear()}
+                            <span aria-hidden>·</span>
+                            <TransitionLink
+                                href="/privacy"
+                                className="rounded-sm transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                                Privacy
+                            </TransitionLink>
                         </span>
                         <LiveCounter />
                     </div>

@@ -1,8 +1,9 @@
 import 'server-only';
 import { prisma } from '@/lib/server/db';
 
-/** Seen within this window = online now (the heartbeat runs every 20s). */
-export const ONLINE_WINDOW_MS = 60_000;
+/** Seen within this window = online now (the heartbeat runs every 60s, so
+ * one missed beat on a slow network does not drop someone). */
+export const ONLINE_WINDOW_MS = 150_000;
 
 export const onlineSince = () => new Date(Date.now() - ONLINE_WINDOW_MS);
 
