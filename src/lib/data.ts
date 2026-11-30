@@ -491,10 +491,10 @@ export const MY_EXPERIENCE = [
         company: 'Freelance',
         duration: 'Nov 2025 - Present',
         highlights: [
-            'Sole engineer for Crispies (crispiesuk.com), a halal burger and chicken brand with 10+ London branches: designed the architecture and built the storefront, the staff admin and the REST API behind both (Next.js, Express, Prisma, PostgreSQL).',
-            'Built click-and-collect ordering with server-side prices and order emails, branch search with postcode lookup and live open/closed status on a map, and a staff admin with branch-scoped roles.',
-            'Made the API production ready: validation, rate limits, security headers, structured logs, Sentry and CI deploys on GitHub Actions; up to 40% faster pages.',
-            'Built the Rafin Solutions marketing site, plus exam, booking, school and React Native apps for private clients.',
+            'Run Crispies (crispiesuk.com), a halal burger and chicken brand with 10+ London branches, as the sole engineer: a system taking 500 to 1,000 orders a day. Designed and built the storefront and staff admin in Next.js and the REST API behind both (Express, Prisma, PostgreSQL).',
+            'Cut staff admin API response time from about 2.5 seconds to under 1 second: lighter list payloads, list and count queries in parallel, and dashboard totals cached for 30 seconds and cleared on every order write.',
+            'Launched click-and-collect ordering with prices quoted on the server, so a cart total cannot be changed in the browser; customers find their nearest open branch by postcode on a live map, and each branch has its own staff admin with scoped roles.',
+            'Kept the API safe in production with validation, rate limits, security headers, structured logs, Sentry and CI deploys on GitHub Actions. Also built the Rafin Solutions marketing site, plus exam, booking, school and React Native apps for private clients.',
         ],
     },
     {
@@ -502,10 +502,11 @@ export const MY_EXPERIENCE = [
         company: 'Paymit',
         duration: 'Jan 2025 - Nov 2025',
         highlights: [
-            'Built Node.js REST APIs for quotes, transfers and customer accounts and cut the core transfer endpoint from about 9 seconds to under 7.',
-            'Moved payouts to an asynchronous queue with timeouts, so a slow payout no longer blocks the request, and added rate limiting.',
-            'Built the customer web app in React and TypeScript, and the React Native mobile app shipped to the App Store and Google Play.',
-            'Built an AI support chatbot with the Vercel AI SDK, plus serverless functions on AWS Lambda and API Gateway with documents in S3.',
+            'Cut the core transfer endpoint by over 20% (about 9 seconds to under 7) by fixing misconfigured caching, adding indexes with fewer database calls, and moving payout work to an async SQS queue.',
+            "Stopped slow payout providers from blocking a customer's transfer with timeouts on payout calls and payouts in the background queue, and added rate limiting to the API.",
+            "Shipped Paymit's React Native app to the App Store and Google Play: rated 4.6 from 411 App Store ratings and 4.8 on Google Play with 1,000+ installs.",
+            'Made the customer web app load up to 40% faster: a secure step-by-step send-money flow in React, TypeScript and Tailwind CSS on a shared component library.',
+            'Took common payment questions off the support team with an AI chatbot on the Vercel AI SDK, and ran backend functions on AWS Lambda and API Gateway with documents in S3.',
         ],
     },
     {
@@ -513,9 +514,9 @@ export const MY_EXPERIENCE = [
         company: 'TangoPay',
         duration: 'Dec 2023 - Jan 2025',
         highlights: [
-            'Built the transaction history page and 16 merchant screens in React, Next.js, TypeScript and Tailwind CSS.',
-            'Built an AI support chatbot with the Vercel AI SDK so users get quick answers to payment questions.',
-            'Tested merchant onboarding and dashboards before each release, and worked on the Ruby on Rails backend.',
+            'Delivered 16 merchant screens and the transaction history page in React, Next.js, TypeScript and Tailwind CSS.',
+            'Checked every release before merchants saw it by testing merchant onboarding and the merchant dashboards.',
+            'Turned designs into responsive, reusable components connected to REST APIs, and worked on the Ruby on Rails backend.',
         ],
     },
 ];

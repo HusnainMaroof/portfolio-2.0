@@ -21,7 +21,7 @@ export const metadata: Metadata = {
  * the resume never drifts from the rest of the site. */
 const ABOUT = [
     'Full-stack engineer with 3 years of paid work and 22+ apps delivered. I ship TypeScript products end to end: React and Next.js on the front, Node.js, NestJS, Express and PostgreSQL behind them.',
-    'Two years on money products at Paymit (UK international transfers) and TangoPay (payments), where amounts must be right and customer data is sensitive. Now the only engineer behind the storefront, staff admin and API of Crispies, a London food brand with 10+ branches.',
+    'Two years on money products at Paymit (UK international transfers) and TangoPay (payments), where amounts must be right and customer data is sensitive: I cut transfer API time by over 20% and shipped a mobile app rated 4.6 on the App Store. Now the only engineer behind Crispies, a London food brand with 10+ branches whose storefront, staff admin and API take 500 to 1,000 orders a day.',
     'Merged fixes into the Moyasar payments SDK, Cezar and rea, with more in review at Paperclip and Evidence; each passed maintainer review with a regression test. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.',
 ];
 
