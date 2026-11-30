@@ -1,19 +1,12 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { cookies } from 'next/headers';
-import { ArrowRight, Building2, ChevronDown, Mail, StickyNote, Star, Tag, TrendingDown, TrendingUp, User } from 'lucide-react';
-import { Prisma } from '@prisma/client';
+import { ArrowRight, Building2, ChevronDown, EyeOff, Mail, StickyNote, Star, Tag, TrendingDown, TrendingUp, User } from 'lucide-react';
 import { EVENT_LABELS, type EventName } from '@/lib/analytics-events';
 import { adminConfigured, isAdmin } from '@/lib/server/admin-auth';
 import { dbConfigured, prisma } from '@/lib/server/db';
-import {
-    onlineSince,
-    ratingSummary,
-} from '@/lib/server/stats';
-import { approveNote, deleteNote, hideNote, logout, setIgnoreMe } from './actions';
+import { approveNote, deleteNote, hideNote, logout } from './actions';
 import { isNoteColor, NOTE_COLORS } from '@/lib/notes';
 import {
-    CountMeSwitch,
     LinkBuilder,
     ModerateButton,
     SignOutButton,
@@ -23,6 +16,17 @@ import {
 } from './DashboardControls';
 import LoginForm from './LoginForm';
 import { RANGES, type RangeValue } from './ranges';
+import {
+    CONTACT_EVENTS,
+    loadLinks,
+    loadNotes,
+    loadOverview,
+    loadPeople,
+    loadTraffic,
+    type NoteRow,
+    type Visit,
+    type WhoFilter,
+} from './queries';
 
 export const dynamic = 'force-dynamic';
 
@@ -312,15 +316,6 @@ const HOUR = 60 * 60 * 1000;
 /** Pakistan time is UTC+5 all year (no daylight saving). */
 const PK_OFFSET_MS = 5 * HOUR;
 
-/** Actions that mean someone reached out. */
-const CONTACT_EVENTS = ['email', 'linkedin', 'upwork'];
-
-/** One person, counted once: their network + device when known, else their cookie. */
-const PERSON_SQL = Prisma.sql`COALESCE(
-    "ipHash" || ':' || COALESCE("device", '') || ':' || COALESCE("browser", '') || ':' || COALESCE("os", ''),
-    "visitorId"
-)`;
-
 /** "/projects/crispies" → "Crispies case study". */
 const pageName = (path: string) => {
     if (path === '/') return 'Home';
@@ -331,41 +326,6 @@ const pageName = (path: string) => {
     }
     const name = path.replace(/^\//, '').replace(/[-/]/g, ' ');
     return name ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : path;
-};
-
-type SessionRow = Awaited<ReturnType<typeof prisma.session.findMany>>[number];
-type Step =
-    | { kind: 'page'; at: Date; path: string; durationMs: number; scrollPct: number }
-    | { kind: 'event'; at: Date; name: string; label: string | null };
-
-/** Each visit's pages and clicks, in order. */
-const loadSteps = async (sessionIds: string[]) => {
-    const steps = new Map<string, Step[]>();
-    if (!sessionIds.length) return steps;
-    const [visits, events] = await Promise.all([
-        prisma.visit.findMany({
-            where: { sessionId: { in: sessionIds } },
-            orderBy: { createdAt: 'asc' },
-            select: { sessionId: true, path: true, durationMs: true, scrollPct: true, createdAt: true },
-        }),
-        prisma.event.findMany({
-            where: { sessionId: { in: sessionIds } },
-            orderBy: { createdAt: 'asc' },
-            select: { sessionId: true, name: true, label: true, createdAt: true },
-        }),
-    ]);
-    const add = (id: string | null, step: Step) => {
-        if (!id) return;
-        const list = steps.get(id) ?? [];
-        list.push(step);
-        steps.set(id, list);
-    };
-    for (const v of visits) {
-        add(v.sessionId, { kind: 'page', at: v.createdAt, path: v.path, durationMs: v.durationMs, scrollPct: v.scrollPct });
-    }
-    for (const e of events) add(e.sessionId, { kind: 'event', at: e.createdAt, name: e.name, label: e.label });
-    for (const list of steps.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
-    return steps;
 };
 
 /** An IP address, linking to its public details (owner, location) on ipinfo.io. */
@@ -388,7 +348,8 @@ const STEP_LIMIT = 6;
  * One visit, told as a short story: who (company, tracked link or place),
  * how they arrived, then each page and click in order.
  */
-const PersonCard = ({ session, steps, compact }: { session: SessionRow; steps: Step[]; compact?: boolean }) => {
+const PersonCard = ({ session, compact }: { session: Visit; compact?: boolean }) => {
+    const steps = session.steps;
     const company = session.orgType === 'company' ? session.org : null;
     const where = [session.city, regionLabel(session.country)].filter(Boolean).join(', ') || 'Unknown location';
     const contacted = steps.some((s) => s.kind === 'event' && CONTACT_EVENTS.includes(s.name));
@@ -510,19 +471,23 @@ const tabHref = (range: RangeValue, tab: TabValue, extra?: Record<string, string
 
 // ===========================================================================
 
-const DashboardFrame = async ({
+/** The header's data: the Notes badge. */
+const loadFrame = async () => {
+    const pendingCount = await prisma.note.count({ where: { status: 'pending' } });
+    return { pendingCount };
+};
+
+const DashboardFrame = ({
     range,
     tab,
+    pendingCount,
     children,
 }: {
     range: RangeValue;
     tab: TabValue;
+    pendingCount: number;
     children: ReactNode;
 }) => {
-    const [pendingCount, ignored] = await Promise.all([
-        prisma.note.count({ where: { status: 'pending' } }),
-        cookies().then((jar) => jar.get('notrack')?.value === '1'),
-    ]);
 
     const TABS: { value: TabValue; label: string; badge?: number }[] = [
         { value: 'overview', label: 'Overview' },
@@ -540,10 +505,15 @@ const DashboardFrame = async ({
                     <h1 className="mt-2 font-anton text-4xl leading-none sm:text-5xl">Visitors</h1>
                 </div>
                 <div className="flex items-center gap-2">
-                    <form action={setIgnoreMe}>
-                        <input type="hidden" name="ignore" value={ignored ? '0' : '1'} />
-                        <CountMeSwitch counting={!ignored} />
-                    </form>
+                    {/* Signed in = never counted (lib/server/analytics.ts). */}
+                    <span
+                        title="Browsers signed in to this dashboard are left out of every number."
+                        className="inline-flex h-10 items-center gap-2 rounded-xl bg-foreground/[0.05] px-3 text-sm text-muted-foreground"
+                    >
+                        <EyeOff size={15} aria-hidden />
+                        <span className="max-sm:hidden">Your visits aren&apos;t counted</span>
+                        <span className="sm:hidden">Not counting you</span>
+                    </span>
                     <form action={logout}>
                         <SignOutButton />
                     </form>
@@ -574,69 +544,17 @@ const OverviewTab = async ({ range }: { range: RangeValue }) => {
     const prevSince = range === 'all' ? null : new Date(since.getTime() - span);
     const bucketMs = range === '24h' ? HOUR : range === 'all' ? 7 * DAY : DAY;
 
-    // The headline numbers for this period and the one before, in one query
-    // per table (three) instead of eleven separate ones.
     const from = prevSince ?? since;
-
-    const [
-        visitRows,
-        sessionRows,
-        eventRows,
-        online,
-        pendingNotes,
-        chartRows,
-        firstVisit,
-        sources,
-        highlights,
-    ] = await Promise.all([
-        prisma.$queryRaw<{ people: bigint; views: bigint; prev_people: bigint; prev_views: bigint; companies: bigint }[]>`
-            SELECT COUNT(DISTINCT ${PERSON_SQL}) FILTER (WHERE "createdAt" >= ${since}) AS people,
-                   COUNT(*) FILTER (WHERE "createdAt" >= ${since}) AS views,
-                   COUNT(DISTINCT ${PERSON_SQL}) FILTER (WHERE "createdAt" < ${since}) AS prev_people,
-                   COUNT(*) FILTER (WHERE "createdAt" < ${since}) AS prev_views,
-                   COUNT(DISTINCT "org") FILTER (WHERE "createdAt" >= ${since} AND "orgType" = 'company') AS companies
-            FROM "Visit" WHERE "createdAt" >= ${from}`,
-        prisma.$queryRaw<{ avg_ms: number | null; total_ms: bigint | null; prev_avg_ms: number | null; link_visits: bigint }[]>`
-            SELECT (AVG("engagedMs") FILTER (WHERE "startedAt" >= ${since} AND "engagedMs" > 0))::float AS avg_ms,
-                   SUM("engagedMs") FILTER (WHERE "startedAt" >= ${since}) AS total_ms,
-                   (AVG("engagedMs") FILTER (WHERE "startedAt" < ${since} AND "engagedMs" > 0))::float AS prev_avg_ms,
-                   COUNT(*) FILTER (WHERE "startedAt" >= ${since} AND "source" IS NOT NULL) AS link_visits
-            FROM "Session" WHERE "startedAt" >= ${from}`,
-        prisma.$queryRaw<{ contacts: bigint; prev_contacts: bigint }[]>`
-            SELECT COUNT(*) FILTER (WHERE "createdAt" >= ${since}) AS contacts,
-                   COUNT(*) FILTER (WHERE "createdAt" < ${since}) AS prev_contacts
-            FROM "Event" WHERE "createdAt" >= ${from} AND "name" IN (${Prisma.join(CONTACT_EVENTS)})`,
-        prisma.presence.count({ where: { lastSeen: { gte: onlineSince() } } }),
-        prisma.note.count({ where: { status: 'pending' } }),
-        prisma.$queryRaw<{ bucket: bigint; views: bigint; visitors: bigint }[]>`
-            SELECT FLOOR((EXTRACT(EPOCH FROM "createdAt") * 1000 + ${PK_OFFSET_MS}) / ${bucketMs})::bigint AS bucket,
-                   COUNT(*) AS views,
-                   COUNT(DISTINCT ${PERSON_SQL}) AS visitors
-            FROM "Visit" WHERE "createdAt" >= ${since}
-            GROUP BY 1 ORDER BY 1`,
-        range === 'all'
-            ? prisma.visit.findFirst({ orderBy: { createdAt: 'asc' }, select: { createdAt: true } })
-            : Promise.resolve(null),
-        prisma.visit.groupBy({
-            by: ['referrer'],
-            _count: { _all: true },
-            where: { createdAt: { gte: since } },
-            orderBy: { _count: { referrer: 'desc' } },
-            take: 40,
-        }),
-        prisma.session.findMany({
-            where: {
-                startedAt: { gte: since },
-                OR: [{ orgType: 'company' }, { source: { not: null } }, { events: { gt: 0 } }],
-            },
-            orderBy: { lastSeenAt: 'desc' },
-            take: 4,
-        }),
-    ]);
+    // Everything on this tab in one database round trip (queries.ts).
+    const data = await loadOverview({ since, from, bucketMs, offsetMs: PK_OFFSET_MS });
+    const firstVisit = data.firstVisit;
+    const highlights = data.highlights;
+    const online = data.online;
+    const pendingNotes = data.pendingNotes;
 
     // Chart: every bucket in the range, empty ones included.
-    const byBucket = new Map(chartRows.map((row) => [Number(row.bucket), row]));
-    const startMs = range === 'all' && firstVisit ? firstVisit.createdAt.getTime() : since.getTime();
+    const byBucket = new Map(data.chart.map((row) => [row.bucket, row]));
+    const startMs = range === 'all' && firstVisit ? firstVisit.getTime() : since.getTime();
     const firstKey = Math.floor((startMs + PK_OFFSET_MS) / bucketMs);
     const lastKey = Math.floor((Date.now() + PK_OFFSET_MS) / bucketMs);
     const fmt = (key: number, options: Intl.DateTimeFormatOptions) =>
@@ -659,35 +577,26 @@ const OverviewTab = async ({ range }: { range: RangeValue }) => {
     }
 
     const counts = new Map<string, number>();
-    for (const row of sources) {
+    for (const row of data.sources) {
         const name = sourceName(row.referrer);
-        counts.set(name, (counts.get(name) ?? 0) + row._count._all);
+        counts.set(name, (counts.get(name) ?? 0) + row.n);
     }
     const cameFrom = [...counts.entries()]
         .map(([label, count]) => ({ label, count }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 5);
 
-    const steps = await loadSteps(highlights.map((s) => s.id));
     const when =
         range === '24h' ? 'In the last 24 hours' : range === '7d' ? 'In the last 7 days' : range === '30d' ? 'In the last 30 days' : 'Since tracking began';
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-    const num = (value: bigint | number | null | undefined) => Number(value ?? 0);
     const before = (value: number) => (prevSince ? value : null);
-    const v = visitRows[0];
-    const se = sessionRows[0];
-    const ev = eventRows[0];
-    const people = num(v?.people);
-    const prevPeople = before(num(v?.prev_people));
-    const views = num(v?.views);
-    const prevViews = before(num(v?.prev_views));
-    const companyTotal = num(v?.companies);
-    const avgTime = num(se?.avg_ms);
-    const prevAvgTime = before(num(se?.prev_avg_ms));
-    const totalTime = num(se?.total_ms);
-    const linkPeople = num(se?.link_visits);
-    const contacts = num(ev?.contacts);
-    const prevContacts = before(num(ev?.prev_contacts));
+    const { people, views, avgTime, totalTime, contacts } = data;
+    const prevPeople = before(data.prevPeople);
+    const prevViews = before(data.prevViews);
+    const prevAvgTime = before(data.prevAvgTime);
+    const prevContacts = before(data.prevContacts);
+    const companyTotal = data.companies;
+    const linkPeople = data.linkVisits;
 
     return (
         <div className="space-y-6">
@@ -769,6 +678,15 @@ const OverviewTab = async ({ range }: { range: RangeValue }) => {
                             {plural(linkPeople, 'visit', 'visits')} through your tracked links.
                         </p>
                     )}
+                    {data.automated > 0 && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                            Not counted anywhere: {plural(data.automated, 'automated visit', 'automated visits')} (crawlers,
+                            or tabs never looked at).{' '}
+                            <a href={tabHref(range, 'people', { who: 'automated' })} className="font-medium text-primary hover:underline">
+                                See them
+                            </a>
+                        </p>
+                    )}
                 </Panel>
             </div>
 
@@ -782,7 +700,7 @@ const OverviewTab = async ({ range }: { range: RangeValue }) => {
                 {highlights.length ? (
                     <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {highlights.map((session) => (
-                            <PersonCard key={session.id} session={session} steps={steps.get(session.id) ?? []} compact />
+                            <PersonCard key={session.id} session={session} compact />
                         ))}
                     </ul>
                 ) : (
@@ -798,39 +716,18 @@ const OverviewTab = async ({ range }: { range: RangeValue }) => {
 
 // ---------------------------------------------------------------- People
 
-type WhoFilter = 'all' | 'companies' | 'links' | 'contacted';
-
 const WHO_FILTERS: { value: WhoFilter; label: string }[] = [
     { value: 'all', label: 'Everyone' },
     { value: 'companies', label: 'Companies' },
     { value: 'links', label: 'Tracked links' },
     { value: 'contacted', label: 'Took action' },
+    { value: 'automated', label: 'Automated' },
 ];
 
 const PeopleTab = async ({ range, who }: { range: RangeValue; who: WhoFilter }) => {
     const since = RANGE_START[range]();
-    const filter =
-        who === 'companies'
-            ? { orgType: 'company' }
-            : who === 'links'
-              ? { source: { not: null } }
-              : who === 'contacted'
-                ? { events: { gt: 0 } }
-                : {};
-
-    const [sessions, online] = await Promise.all([
-        prisma.session.findMany({
-            where: { startedAt: { gte: since }, ...filter },
-            orderBy: { lastSeenAt: 'desc' },
-            take: 30,
-        }),
-        prisma.presence.findMany({
-            where: { lastSeen: { gte: onlineSince() } },
-            orderBy: { lastSeen: 'desc' },
-            take: 20,
-        }),
-    ]);
-    const steps = await loadSteps(sessions.map((s) => s.id));
+    // Visits with their steps, and who is online: one database round trip.
+    const { visits: sessions, online, automated } = await loadPeople({ since, who, limit: 30 });
 
     return (
         <div className="space-y-6">
@@ -854,14 +751,34 @@ const PeopleTab = async ({ range, who }: { range: RangeValue; who: WhoFilter }) 
                         className={`inline-flex h-9 items-center rounded-full px-4 text-sm transition-colors ${who === option.value ? 'bg-foreground text-background' : 'bg-foreground/[0.05] text-muted-foreground hover:text-foreground'}`}
                     >
                         {option.label}
+                        {option.value === 'automated' && automated > 0 && (
+                            <span className="ml-1.5 tabular-nums opacity-70">{automated}</span>
+                        )}
                     </a>
                 ))}
             </div>
 
+            {who === 'automated' ? (
+                <p className="text-sm text-muted-foreground">
+                    Visits that never spent a second on screen: crawlers and link scanners (often from cloud
+                    networks), or tabs opened and closed without being looked at. They are left out of every
+                    number on this dashboard.
+                </p>
+            ) : (
+                automated > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        {automated} automated visit{automated === 1 ? '' : 's'} hidden.{' '}
+                        <a href={tabHref(range, 'people', { who: 'automated' })} className="font-medium text-primary hover:underline">
+                            Show them
+                        </a>
+                    </p>
+                )
+            )}
+
             {sessions.length ? (
                 <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                     {sessions.map((session) => (
-                        <PersonCard key={session.id} session={session} steps={steps.get(session.id) ?? []} />
+                        <PersonCard key={session.id} session={session} />
                     ))}
                 </ul>
             ) : (
@@ -882,19 +799,13 @@ const PeopleTab = async ({ range, who }: { range: RangeValue; who: WhoFilter }) 
 
 const TrafficTab = async ({ range }: { range: RangeValue }) => {
     const since = RANGE_START[range]();
-    const inRange = { createdAt: { gte: since } };
-    const [referrers, pages, countries, devices, recent] = await Promise.all([
-        prisma.visit.groupBy({ by: ['referrer'], _count: { _all: true }, where: inRange, orderBy: { _count: { referrer: 'desc' } }, take: 40 }),
-        prisma.visit.groupBy({ by: ['path'], _count: { _all: true }, where: inRange, orderBy: { _count: { path: 'desc' } }, take: 8 }),
-        prisma.visit.groupBy({ by: ['country'], _count: { _all: true }, where: inRange, orderBy: { _count: { country: 'desc' } }, take: 8 }),
-        prisma.visit.groupBy({ by: ['device'], _count: { _all: true }, where: inRange, orderBy: { _count: { device: 'desc' } } }),
-        prisma.visit.findMany({ where: inRange, orderBy: { createdAt: 'desc' }, take: 100 }),
-    ]);
+    // One database round trip (queries.ts).
+    const { referrers, pages, countries, devices, recent } = await loadTraffic(since);
 
     const counts = new Map<string, number>();
     for (const row of referrers) {
-        const name = sourceName(row.referrer);
-        counts.set(name, (counts.get(name) ?? 0) + row._count._all);
+        const name = sourceName(row.label);
+        counts.set(name, (counts.get(name) ?? 0) + row.n);
     }
     const cameFrom = [...counts.entries()]
         .map(([label, count]) => ({ label, count }))
@@ -909,13 +820,13 @@ const TrafficTab = async ({ range }: { range: RangeValue }) => {
                     <Ranked rows={cameFrom} />
                 </Panel>
                 <Panel title="Most read pages">
-                    <Ranked rows={pages.map((row) => ({ label: pageName(row.path), count: row._count._all }))} />
+                    <Ranked rows={pages.map((row) => ({ label: pageName(row.label ?? '/'), count: row.n }))} />
                 </Panel>
                 <Panel title="Countries">
-                    <Ranked rows={countries.map((row) => ({ label: countryLabel(row.country), count: row._count._all }))} />
+                    <Ranked rows={countries.map((row) => ({ label: countryLabel(row.label), count: row.n }))} />
                 </Panel>
                 <Panel title="Devices">
-                    <Ranked rows={devices.map((row) => ({ label: row.device ?? 'Unknown', count: row._count._all }))} />
+                    <Ranked rows={devices.map((row) => ({ label: row.label ?? 'Unknown', count: row.n }))} />
                 </Panel>
             </div>
 
@@ -958,39 +869,8 @@ const TrafficTab = async ({ range }: { range: RangeValue }) => {
 
 const LinksTab = async ({ range }: { range: RangeValue }) => {
     const since = RANGE_START[range]();
-    const inRange = { createdAt: { gte: since } };
-    const [sources, companies, orgTypes, companyVisits] = await Promise.all([
-        prisma.session.groupBy({
-            by: ['source'],
-            _count: { _all: true },
-            _sum: { pageviews: true, events: true },
-            _max: { lastSeenAt: true },
-            where: { startedAt: { gte: since }, source: { not: null } },
-            orderBy: { _max: { lastSeenAt: 'desc' } },
-        }),
-        prisma.visit.groupBy({
-            by: ['org'],
-            _count: { _all: true },
-            _sum: { durationMs: true },
-            _max: { createdAt: true },
-            where: { ...inRange, orgType: 'company', org: { not: null } },
-            orderBy: { _max: { createdAt: 'desc' } },
-            take: 30,
-        }),
-        prisma.visit.groupBy({ by: ['orgType'], _count: { _all: true }, where: { ...inRange, orgType: { not: null } } }),
-        prisma.visit.findMany({
-            where: { ...inRange, orgType: 'company', org: { not: null } },
-            select: { org: true, path: true },
-            take: 300,
-        }),
-    ]);
-    const pagesByOrg = new Map<string, Set<string>>();
-    for (const v of companyVisits) {
-        const set = pagesByOrg.get(v.org!) ?? new Set<string>();
-        set.add(pageName(v.path));
-        pagesByOrg.set(v.org!, set);
-    }
-    const orgCount = (type: string) => orgTypes.find((row) => row.orgType === type)?._count._all ?? 0;
+    // One database round trip (queries.ts).
+    const { sources, companies, isp, hosting } = await loadLinks(since);
 
     return (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
@@ -1009,10 +889,10 @@ const LinksTab = async ({ range }: { range: RangeValue }) => {
                                 <li key={row.source} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                     <SourceBadge source={row.source ?? ''} />
                                     <span className="text-right text-xs text-muted-foreground">
-                                        opened {row._count._all}×{' · '}
-                                        {row._sum.pageviews ?? 0} pages
-                                        {(row._sum.events ?? 0) > 0 && ` · ${row._sum.events} clicks`}
-                                        {row._max.lastSeenAt && <span className="block">last {ago(row._max.lastSeenAt)}</span>}
+                                        opened {row.opened}×{' · '}
+                                        {row.pages} pages
+                                        {row.clicks > 0 && ` · ${row.clicks} clicks`}
+                                        <span className="block">last {ago(row.last)}</span>
                                     </span>
                                 </li>
                             ))}
@@ -1037,12 +917,12 @@ const LinksTab = async ({ range }: { range: RangeValue }) => {
                                 <span className="min-w-0 text-sm">
                                     <span className="block truncate font-medium text-foreground">{row.org}</span>
                                     <span className="block text-xs text-muted-foreground">
-                                        {row._count._all} page{row._count._all === 1 ? '' : 's'}
-                                        {(row._sum.durationMs ?? 0) > 0 && ` · ${duration(row._sum.durationMs ?? 0)}`}
-                                        {row._max.createdAt && ` · ${ago(row._max.createdAt)}`}
+                                        {row.views} page{row.views === 1 ? '' : 's'}
+                                        {row.timeMs > 0 && ` · ${duration(row.timeMs)}`}
+                                        {` · ${ago(row.last)}`}
                                     </span>
                                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                                        {[...(pagesByOrg.get(row.org ?? '') ?? [])].join(', ')}
+                                        {row.pages.map(pageName).join(', ')}
                                     </span>
                                 </span>
                             </li>
@@ -1051,10 +931,10 @@ const LinksTab = async ({ range }: { range: RangeValue }) => {
                 ) : (
                     <EmptyState title="No company networks yet">Visits from offices show up here by name.</EmptyState>
                 )}
-                {(orgCount('isp') > 0 || orgCount('hosting') > 0) && (
+                {(isp > 0 || hosting > 0) && (
                     <p className="mt-4 text-xs text-muted-foreground">
-                        Not listed: {orgCount('isp')} page views from home or mobile internet
-                        {orgCount('hosting') > 0 && `, ${orgCount('hosting')} from cloud or VPN networks`}.
+                        Not listed: {isp} page views from home or mobile internet
+                        {hosting > 0 && `, ${hosting} from cloud or VPN networks`}.
                     </p>
                 )}
             </Panel>
@@ -1065,12 +945,8 @@ const LinksTab = async ({ range }: { range: RangeValue }) => {
 // ---------------------------------------------------------------- Notes
 
 const NotesTab = async () => {
-    const [pending, published, rating, ratingGroups] = await Promise.all([
-        prisma.note.findMany({ where: { status: 'pending' }, orderBy: { createdAt: 'desc' }, take: 50 }),
-        prisma.note.findMany({ where: { status: { in: ['approved', 'hidden'] } }, orderBy: { createdAt: 'desc' }, take: 48 }),
-        ratingSummary(),
-        prisma.rating.groupBy({ by: ['stars'], _count: { _all: true } }),
-    ]);
+    // One database round trip (queries.ts).
+    const { pending, published, rating, stars } = await loadNotes();
 
     return (
         <div className="space-y-8">
@@ -1106,9 +982,9 @@ const NotesTab = async () => {
                         </span>
                     </p>
                     <Ranked
-                        rows={[5, 4, 3, 2, 1].map((stars) => ({
-                            label: '★'.repeat(stars),
-                            count: ratingGroups.find((group) => group.stars === stars)?._count._all ?? 0,
+                        rows={[5, 4, 3, 2, 1].map((n) => ({
+                            label: '★'.repeat(n),
+                            count: stars.find((group) => group.stars === n)?.n ?? 0,
                         }))}
                     />
                 </Panel>
@@ -1116,8 +992,6 @@ const NotesTab = async () => {
         </div>
     );
 };
-
-type NoteRow = Awaited<ReturnType<typeof prisma.note.findMany>>[number];
 
 /** Note cards with approve / hide / delete. */
 const NoteGrid = ({ notes, columns = 'md:grid-cols-2 lg:grid-cols-3' }: { notes: NoteRow[]; columns?: string }) => (
@@ -1195,17 +1069,21 @@ export default async function AdminPage({
     // later), so a failure can be caught. Neon's free tier sleeps when idle;
     // the first queries after a pause can fail while it wakes: one retry.
     const render = async () => {
-        const body =
+        // The tab's data and the header's at the same time, not one after
+        // the other.
+        const [body, frame] = await Promise.all([
             tab === 'people'
-                ? await PeopleTab({ range, who })
+                ? PeopleTab({ range, who })
                 : tab === 'traffic'
-                  ? await TrafficTab({ range })
+                  ? TrafficTab({ range })
                   : tab === 'links'
-                    ? await LinksTab({ range })
+                    ? LinksTab({ range })
                     : tab === 'notes'
-                      ? await NotesTab()
-                      : await OverviewTab({ range });
-        return DashboardFrame({ range, tab, children: body });
+                      ? NotesTab()
+                      : OverviewTab({ range }),
+            loadFrame(),
+        ]);
+        return <DashboardFrame range={range} tab={tab} {...frame}>{body}</DashboardFrame>;
     };
 
     try {

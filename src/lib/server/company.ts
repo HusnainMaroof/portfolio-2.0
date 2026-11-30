@@ -53,7 +53,7 @@ const PLATFORM = /facebook|meta platforms|twitter|linkedin corp|bytedance|tiktok
 
 /** Cloud, hosting and VPN networks: not a real visitor's workplace. */
 const HOSTING =
-    /amazon|aws|google cloud|digitalocean|linode|akamai|ovh|hetzner|vultr|contabo|cloudflare|fastly|oracle cloud|alibaba|tencent|choopa|leaseweb|m247|datacamp|hostinger|hosting|server|data ?cent(er|re)|vpn|proxy|colo/i;
+    /\bclouds?\b|amazon|aws|google cloud|digitalocean|linode|akamai|ovh|hetzner|vultr|contabo|cloudflare|fastly|oracle cloud|alibaba|tencent|choopa|leaseweb|m247|datacamp|hostinger|hosting|server|data ?cent(er|re)|vpn|proxy|colo/i;
 
 export const classifyOrg = (name: string): OrgType =>
     HOSTING.test(name) || PLATFORM.test(name)

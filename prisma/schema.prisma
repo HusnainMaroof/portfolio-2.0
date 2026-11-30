@@ -118,9 +118,14 @@ model Presence {
 /// One star rating (1-5) per visitor; rating again replaces it.
 model Rating {
   visitorId String   @id
+  /// The same person in another browser or a private window (keyed IP hash
+  /// + device + browser): they still get one rating, not a second.
+  person    String?
   stars     Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([person])
 }
 
 /// A note a visitor left on the footer's notes wall. Shown publicly only

@@ -47,11 +47,14 @@ export const sessionCookieOptions = {
     maxAge: SESSION_SECONDS,
 };
 
-export const isAdmin = async () => {
-    if (!adminConfigured()) return false;
-    const value = (await cookies()).get(ADMIN_COOKIE)?.value ?? '';
+/** True for a valid, unexpired admin session cookie value. */
+export const isValidSession = (value: string | undefined) => {
+    if (!adminConfigured() || !value) return false;
     const [expires, signature] = value.split('.');
     if (!expires || !signature) return false;
     if (Number(expires) * 1000 < Date.now()) return false;
     return sameText(signature, sign(expires));
 };
+
+export const isAdmin = async () =>
+    isValidSession((await cookies()).get(ADMIN_COOKIE)?.value);

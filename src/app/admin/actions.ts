@@ -57,21 +57,6 @@ const IGNORE_COOKIE_OPTIONS = {
     maxAge: 60 * 60 * 24 * 365 * 2,
 };
 
-/** Counts this browser's visits again, or stops counting them. */
-export async function setIgnoreMe(formData: FormData) {
-    const { isAdmin } = await import('@/lib/server/admin-auth');
-    if (!(await isAdmin())) return;
-
-    const jar = await cookies();
-    if (formData.get('ignore') === '1') {
-        jar.set(IGNORE_COOKIE, '1', IGNORE_COOKIE_OPTIONS);
-    } else {
-        jar.delete(IGNORE_COOKIE);
-    }
-    const { revalidatePath } = await import('next/cache');
-    revalidatePath('/admin');
-}
-
 /** Note moderation. Server actions are public endpoints: each re-checks the session. */
 const moderate = async (formData: FormData, status: 'approved' | 'hidden' | 'delete') => {
     const { isAdmin } = await import('@/lib/server/admin-auth');

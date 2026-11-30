@@ -13,6 +13,16 @@ export default function Template({ children }: { children: React.ReactNode }) {
     // previous page can't swallow the reveal.
     useGSAP(
         () => {
+            // First load of the site: the preloader is the entrance. Playing
+            // this page-change wipe too showed a green flash and a sliding
+            // panel through the lifting curtain. Just get the covers out of
+            // the way; the wipe is for moving between pages.
+            if (document.documentElement.dataset.preloaderStage !== 'done') {
+                gsap.set('.page-transition', { yPercent: -100 });
+                gsap.set('.page-transition--inner', { yPercent: -100, y: 0 });
+                return;
+            }
+
             gsap.timeline({ defaults: { ease: 'power2.inOut' } })
                 // y: 0 drops the pixel offset GSAP reads from the
                 // translate-y-full class; kept, it went stale when the window

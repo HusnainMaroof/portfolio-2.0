@@ -305,39 +305,3 @@ export function TabNav({
         </nav>
     );
 }
-
-/** "Count my own visits" as a real on/off switch. Submits its form. */
-export function CountMeSwitch({ counting }: { counting: boolean }) {
-    const { pending } = useFormStatus();
-    return (
-        <button
-            type="submit"
-            role="switch"
-            aria-checked={counting}
-            disabled={pending}
-            title={
-                counting
-                    ? 'Your own visits on this browser are counted in the stats.'
-                    : 'Your own visits on this browser are left out of the stats.'
-            }
-            className="inline-flex h-10 items-center gap-2.5 rounded-xl bg-foreground/[0.05] px-3 text-sm text-muted-foreground transition-colors hover:bg-foreground/[0.09] hover:text-foreground disabled:cursor-wait"
-        >
-            <span
-                aria-hidden
-                className={cn(
-                    'relative h-5 w-9 shrink-0 rounded-full transition-colors',
-                    counting ? 'bg-primary' : 'bg-foreground/20',
-                )}
-            >
-                <span
-                    className={cn(
-                        'absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform',
-                        counting ? 'translate-x-[18px]' : 'translate-x-0.5',
-                    )}
-                />
-            </span>
-            <span className="sm:hidden">Count me</span>
-            <span className="max-sm:hidden">Count my visits</span>
-        </button>
-    );
-}

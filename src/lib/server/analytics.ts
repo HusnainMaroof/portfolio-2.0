@@ -1,6 +1,7 @@
 import 'server-only';
 import { after, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/server/db';
+import { ADMIN_COOKIE, isValidSession } from '@/lib/server/admin-auth';
 import { EVENT_NAMES, type EventName } from '@/lib/analytics-events';
 
 /** Page views more than this far apart start a new visit (session). */
@@ -15,7 +16,13 @@ const MAX_EVENTS_PER_SESSION = 200;
  */
 export const IGNORE_COOKIE = 'notrack';
 
-export const isIgnored = (req: NextRequest) => req.cookies.get(IGNORE_COOKIE)?.value === '1';
+/**
+ * Not counted: a browser with the ignore cookie, or any browser signed in to
+ * /admin (the owner), whatever the dashboard switch says.
+ */
+export const isIgnored = (req: NextRequest) =>
+    req.cookies.get(IGNORE_COOKIE)?.value === '1' ||
+    isValidSession(req.cookies.get(ADMIN_COOKIE)?.value);
 
 /** The visitor's current visit, if their last page view was recent. */
 export const activeSession = (visitorId: string) =>

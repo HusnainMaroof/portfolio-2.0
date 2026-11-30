@@ -1,5 +1,4 @@
 'use client';
-import { useTheme } from '@/components/ThemeProvider';
 import type { CSSProperties } from 'react';
 
 const COUNT = 100;
@@ -39,8 +38,9 @@ const DOTS = Array.from({ length: COUNT }, (_, i) => {
  * get none (see globals.css, .particle-field).
  */
 const ParticleBackground = () => {
-    const { theme } = useTheme();
-    const color = theme === 'light' ? '#111111' : '#ffffff';
+    // The theme's text colour from CSS: right from the first paint in both
+    // themes (reading the theme in React flashed white dots on a light page).
+    const color = 'hsl(var(--foreground))';
 
     return (
         <div aria-hidden className="particle-field pointer-events-none fixed inset-0 z-0 overflow-hidden">
