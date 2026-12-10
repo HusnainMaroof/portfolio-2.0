@@ -214,6 +214,82 @@ export const PROJECTS: IProject[] = [
         ],
     },
     {
+        title: 'Backyard Ultra Live',
+        slug: 'backyard-ultra-live',
+        metaTitle: 'Live Race Results for a Backyard Ultra',
+        liveUrl: 'https://result.margallatrailrunners.com/margalla-backyard-ultra-2026',
+        year: 2026,
+        description: `
+      Backyard Ultra Live is the live timing and results system I built for Margalla Trail Runners' Backyard Ultra in Islamabad. In a backyard ultra every runner starts a 6.7 km loop on the hour, every hour, and anyone who doesn't finish inside the hour is out; the last one standing wins. The 2026 race had 276 runners and ran for 41 laps over 34 hours: Athar Akhtar won with 274.9 km. <br/> <br/>
+
+      The race ran on it from the first bell to the last: the race director marked finishes in race control, the public followed every lap on the live board, and the results page is still live. <br/> <br/>
+
+      Key Features:<br/>
+      <ul>
+        <li>Live public board: the lap, a countdown to the next bell, runners left and out, the leading runners, and every runner's lap times, updated within about a second</li>
+        <li>Three views of the race: This lap (finishers move to the front as they come in), All laps (a card per lap), and Runners (the whole race as a colour-shaded grid, one square per lap)</li>
+        <li>Mark finishers: big bib buttons for the runners still out on the loop, a "type a bib, then Enter" box, undo with a 10-second timer, and "Mark out" for many runners at once</li>
+        <li>Works with no signal: taps are kept on the phone and send by themselves when the connection comes back, with a red count of what is waiting</li>
+        <li>Race control: set up the race, add 276 runners at once (pasted from Excel or Google Sheets, or a CSV), a judge's tab for runners who timed out, fixes, lock the results</li>
+        <li>Results: a podium (Last One Standing and the Assist), places shared on equal laps, men and women filters, every lap of every runner, and downloads as a formatted Excel sheet or PDF</li>
+        <li>Live video buttons (Instagram, YouTube, Facebook) with a red "Live" dot while the stream is on air, and a TV mode for the screen at the start line</li>
+      </ul><br/>
+
+      Technical Highlights:
+      <ul>
+        <li>A pure race engine: standings worked out from the finish taps alone (no clock, no database), so any order of taps gives the same result; 29 tests, 99% statement coverage, 100 runners over 120 laps in about 5 ms</li>
+        <li>A race simulator that invents realistic races (fatigue, retirements, late taps from a gate with no signal) and plays them through the API; a 50-runner race played live gave exactly the engine's result</li>
+        <li>NestJS on Fastify with a PIN login (JWT), taps validated with Zod and saved once each, Neon Postgres through Prisma 7</li>
+        <li>An offline-first race control: a service worker opens the page with no signal, and queued taps retry until they are saved</li>
+        <li>Excel and PDF exports written from scratch, with no export library</li>
+        <li>Shipped as hardened Docker containers (read-only, no extra privileges) on a VPS behind nginx; images built and deployed by GitHub Actions</li>
+      </ul>
+      `,
+        role: `
+      Full-Stack Developer <br/>
+      Designed and built the whole system, from the race rules to deployment:
+      <ul>
+        <li>Rules: turned the backyard ultra rules (timeouts, the assist, shared places) into a tested race engine</li>
+        <li>Frontend: the public board, race control and results pages in Next.js, React and Tailwind CSS, in the medal's gold on black</li>
+        <li>Backend: the NestJS API, PIN sign-in, the Neon database and the offline tap queue</li>
+        <li>Testing: the race simulator and end-to-end rehearsals before the real race</li>
+        <li>Deployment: Docker on a VPS, nginx, CI and deploys with GitHub Actions</li>
+      </ul>
+      `,
+        techStack: [
+            'Next.js',
+            'React',
+            'TypeScript',
+            'Tailwind CSS',
+            'GSAP',
+            'NestJS',
+            'Fastify',
+            'Prisma',
+            'PostgreSQL (Neon)',
+            'Zod',
+            'JWT',
+            'Vitest',
+            'Service Worker',
+            'Docker',
+            'nginx',
+            'GitHub Actions',
+        ],
+        thumbnail: '/projects/images/backyard-ultra-1.avif',
+        longThumbnail: '/projects/images/backyard-ultra-8.avif',
+        images: [
+            '/projects/images/backyard-ultra-1.avif',
+            '/projects/images/backyard-ultra-2.avif',
+            '/projects/images/backyard-ultra-3.avif',
+            '/projects/images/backyard-ultra-4.avif',
+            '/projects/images/backyard-ultra-5.avif',
+            '/projects/images/backyard-ultra-6.avif',
+            '/projects/images/backyard-ultra-7.avif',
+            '/projects/images/backyard-ultra-8.avif',
+            '/projects/images/backyard-ultra-9.avif',
+            '/projects/images/backyard-ultra-10.avif',
+        ],
+    },
+    {
         title: 'Tijartt',
         slug: 'tijartt',
         metaTitle: 'Inventory & Business Records App',
