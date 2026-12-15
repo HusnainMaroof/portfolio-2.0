@@ -37,7 +37,7 @@ The highlights for each role live in `src/lib/data.ts` (MY_EXPERIENCE) and show 
 
 **Merged:** Moyasar React Native SDK (PR 49), Cezar (PR 1952, 3 more in review), rea (PR 9393), ContextGit (PR 7)
 
-**In review:** Paperclip (PR 20633), Evidence (PRs 3381 and 3382), Salla theme (PR 100), Zid vitrin CLI (PR 12), Quran.com (PR 3366)
+**In review:** Paperclip (PR 20633), Evidence (PRs 3381 and 3382), Salla theme (PR 100), Zid vitrin CLI (PR 12), Quran.com (PR 3366), TensorPass AI Connect (PRs 643, 650 and 652)
 
 **Built:** Smurf (creator), RepoSpine (co-developer), Warden (co-founder)
 
