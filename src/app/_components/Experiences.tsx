@@ -1,4 +1,5 @@
 'use client';
+import PullRequestLinks from '@/components/PullRequestLinks';
 import SectionTitle from '@/components/SectionTitle';
 import {
     MY_EXPERIENCE,
@@ -145,6 +146,11 @@ const Experiences = () => {
                                                     {item.summary}
                                                 </p>
                                             </a>
+                                            <PullRequestLinks
+                                                prs={item.prs}
+                                                project={item.project}
+                                                className="mb-2"
+                                            />
                                         </li>
                                     ))}
                                 </ul>

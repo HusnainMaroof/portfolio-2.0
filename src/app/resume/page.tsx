@@ -7,6 +7,7 @@ import {
     OPEN_SOURCE,
     PROJECTS,
 } from '@/lib/data';
+import PullRequestLinks from '@/components/PullRequestLinks';
 import { HERO } from '@/content/hero';
 import { getShortDescription } from '@/lib/projects';
 import { pill } from '@/lib/pill';
@@ -133,6 +134,11 @@ const ResumePage = () => (
                         <p className="text-sm text-muted-foreground print:text-neutral-600">
                             {item.summary}
                         </p>
+                        <PullRequestLinks
+                            prs={item.prs}
+                            project={item.project}
+                            className="mt-1 print:text-[11px]"
+                        />
                     </li>
                 ))}
             </ul>

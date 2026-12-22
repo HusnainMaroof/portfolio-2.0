@@ -1,4 +1,5 @@
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import PullRequestLinks from '@/components/PullRequestLinks';
 import { MERGED_COUNT, OPEN_SOURCE } from '@/lib/data';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +36,11 @@ function OpenSourceRow({ item }: { item: (typeof OPEN_SOURCE)[number] }) {
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 {item.summary}
             </p>
+            <PullRequestLinks
+                prs={item.prs}
+                project={item.project}
+                className="mt-1.5"
+            />
         </li>
     );
 }
