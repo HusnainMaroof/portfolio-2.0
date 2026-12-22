@@ -79,7 +79,7 @@ const Experiences = () => {
                         className="experience-item"
                         data-avatar="experience"
                         data-avatar-label="Open Source"
-                        data-avatar-detail="Moyasar, Cezar, rea"
+                        data-avatar-detail="AI Connect, DreamShift, Moyasar"
                     >
                         <p
                             data-reveal=""

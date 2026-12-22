@@ -1,5 +1,5 @@
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { OPEN_SOURCE } from '@/lib/data';
+import { MERGED_COUNT, OPEN_SOURCE } from '@/lib/data';
 import { cn } from '@/lib/utils';
 
 const VISIBLE = 6;
@@ -40,7 +40,6 @@ function OpenSourceRow({ item }: { item: (typeof OPEN_SOURCE)[number] }) {
 }
 
 export default function SimpleOpenSource() {
-    const merged = OPEN_SOURCE.filter((item) => item.group === 'merged').length;
     const visible = OPEN_SOURCE.slice(0, VISIBLE);
     const rest = OPEN_SOURCE.slice(VISIBLE);
 
@@ -54,7 +53,7 @@ export default function SimpleOpenSource() {
                     Open source
                 </h2>
                 <span className="text-sm tabular-nums text-muted-foreground">
-                    {merged} merged
+                    {MERGED_COUNT} merged pull requests
                 </span>
             </div>
 

@@ -421,7 +421,7 @@ html[data-theme-switching] *::after {
     transition: none !important;
 }
 
-/* Printing (the resume's "Save as PDF"): white paper, page content only. The
+/* Printing (mostly the resume): white paper, page content only. The
    site chrome is all fixed-position overlays (nav, particles, preloader,
    page transition, Onee, socials link) plus the footer. */
 @media print {
