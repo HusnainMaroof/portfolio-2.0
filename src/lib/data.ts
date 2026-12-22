@@ -605,6 +605,26 @@ export const OPEN_SOURCE_GROUPS: Record<OpenSourceGroup, string> = {
     own: 'Built',
 };
 
+/** "landed": closed, but maintainers merged the work themselves. */
+export type PullRequestState = 'merged' | 'landed' | 'review';
+
+export type PullRequest = {
+    number: number;
+    state: PullRequestState;
+    href: string;
+};
+
+const prs = (
+    repo: string,
+    state: PullRequestState,
+    numbers: number[],
+): PullRequest[] =>
+    numbers.map((number) => ({
+        number,
+        state,
+        href: `https://github.com/${repo}/pull/${number}`,
+    }));
+
 export const OPEN_SOURCE: {
     project: string;
     repo: string;
@@ -612,8 +632,8 @@ export const OPEN_SOURCE: {
     status: string;
     summary: string;
     group: OpenSourceGroup;
-    /** Pull requests merged there; the total shows on the site. */
-    merged?: number;
+    /** Every pull request there, linked so anyone can check it. */
+    prs?: PullRequest[];
 }[] = [
     {
         project: 'TensorPass AI Connect',
@@ -621,9 +641,12 @@ export const OPEN_SOURCE: {
         href: 'https://github.com/tensorpass/aiconnect/pulls?q=is%3Apr+author%3AHusnainMaroof',
         status: '4 merged, 1 in review',
         group: 'merged',
-        merged: 4,
         summary:
             'Fixed a blank page at checkout inside Android apps, released the microphone when the chat closes during dictation, and corrected how file types and OpenAPI parameters are read.',
+        prs: [
+            ...prs('tensorpass/aiconnect', 'merged', [643, 650, 652, 694]),
+            ...prs('tensorpass/aiconnect', 'review', [809]),
+        ],
     },
     {
         project: 'DreamShift',
@@ -631,9 +654,12 @@ export const OPEN_SOURCE: {
         href: 'https://github.com/dreamshiftdev/dreamshift/pulls?q=is%3Apr+author%3AHusnainMaroof',
         status: '6 merged, 1 in review',
         group: 'merged',
-        merged: 6,
         summary:
             'Fixed undo losing steps and side chats, to-dos that never started after their blocker was deleted, and agent task actions that skipped their own permission check.',
+        prs: [
+            ...prs('dreamshiftdev/dreamshift', 'merged', [5950, 5975, 6004, 6269, 6309, 6318]),
+            ...prs('dreamshiftdev/dreamshift', 'review', [5999]),
+        ],
     },
     {
         project: 'Moyasar React Native SDK',
@@ -641,9 +667,11 @@ export const OPEN_SOURCE: {
         href: 'https://github.com/moyasar/moyasar-react-native/pull/49',
         status: 'Merged',
         group: 'merged',
-        merged: 1,
         summary:
             'The pay buttons kept showing the first amount after it changed ($10.00 shown while $15.00 was charged). Fixed it and added the first view tests in the repo.',
+        prs: [
+            ...prs('moyasar/moyasar-react-native', 'merged', [49]),
+        ],
     },
     {
         project: 'Cezar',
@@ -651,9 +679,12 @@ export const OPEN_SOURCE: {
         href: 'https://github.com/open-mercato/cezar/pull/1952',
         status: '1 merged, 3 landed by maintainers',
         group: 'merged',
-        merged: 1,
         summary:
             'Fixed a crash that took down the workflow Graph tab when several outcomes led to the same node. Fixes for cancelled runs and agent time landed through the maintainers’ own pull requests.',
+        prs: [
+            ...prs('open-mercato/cezar', 'merged', [1952]),
+            ...prs('open-mercato/cezar', 'landed', [1961, 1965, 1989]),
+        ],
     },
     {
         project: 'AgentBus',
@@ -663,6 +694,15 @@ export const OPEN_SOURCE: {
         group: 'merged',
         summary:
             'Added prices for every Anthropic model on sale, so the cost cap counts them all. In review: a fix that stops sign-in files leaking into agent sessions.',
+        prs: [
+            {
+                number: 537,
+                state: 'landed',
+                // The commit on main: the pull request itself only says closed.
+                href: 'https://github.com/StaysUp/agentbus/commit/44c2512025e36e3232a2633a14e6ac543bd567e2',
+            },
+            ...prs('StaysUp/agentbus', 'review', [535, 563, 582]),
+        ],
     },
     {
         project: 'rea',
@@ -670,9 +710,11 @@ export const OPEN_SOURCE: {
         href: 'https://github.com/morluto/rea/pull/9393',
         status: 'Merged',
         group: 'merged',
-        merged: 1,
         summary:
             'Made Windows file paths consistent across the CLI and the MCP server, and added the Windows test to CI.',
+        prs: [
+            ...prs('morluto/rea', 'merged', [9393]),
+        ],
     },
     {
         project: 'Evidence',
@@ -682,6 +724,9 @@ export const OPEN_SOURCE: {
         group: 'review',
         summary:
             'BigQuery date filters now work on TIMESTAMP and DATETIME columns, and a CLI hang on large ClickHouse responses is fixed.',
+        prs: [
+            ...prs('evidence-dev/evidence', 'review', [3381, 3382]),
+        ],
     },
     {
         project: 'Salla theme',
@@ -691,6 +736,9 @@ export const OPEN_SOURCE: {
         group: 'review',
         summary:
             'Cut the chunk every page loads from 160 kB to 8.5 kB gzip by fixing the Vite code-splitting rules.',
+        prs: [
+            ...prs('SallaApp/theme-raed-react', 'review', [100]),
+        ],
     },
     {
         project: 'Zid vitrin CLI',
@@ -700,6 +748,9 @@ export const OPEN_SOURCE: {
         group: 'review',
         summary:
             'Fixed a regex that hung the CLI at 100% CPU on bad input (exponential backtracking) with a one-line change.',
+        prs: [
+            ...prs('zidsa/vitrin-cli', 'review', [12]),
+        ],
     },
     {
         project: 'Imagine SDK',
@@ -709,6 +760,10 @@ export const OPEN_SOURCE: {
         group: 'review',
         summary:
             'Fixes for the JavaScript and Python SDKs: the package loads in Next.js 14, and failed responses return a clear error instead of crashing.',
+        prs: [
+            ...prs('Vyro-ai/imagine-sdk-js', 'review', [10, 11]),
+            ...prs('Vyro-ai/imagine-sdk-python', 'review', [12, 13]),
+        ],
     },
     {
         project: 'Smurf',
@@ -741,6 +796,7 @@ export const OPEN_SOURCE: {
 
 /** Merged pull requests across all projects. */
 export const MERGED_COUNT = OPEN_SOURCE.reduce(
-    (total, item) => total + (item.merged ?? 0),
+    (total, item) =>
+        total + (item.prs ?? []).filter((pr) => pr.state === 'merged').length,
     0,
 );
