@@ -173,3 +173,32 @@ html[data-ui='simple'] .page-transition { display: none; }
 
 New tab "Site" with "Default UI": two option cards (New UI, Old UI) with one line each, the current one
 marked "Live now", and a Save button. It says that visitors who picked a UI themselves keep their choice.
+
+## Changes after the first review (these win over the text above)
+
+- Width: `--side` in `globals.css`. 180px of space on each side, less below 1360px; then the content stops at `--page` and stays centred: 77.5rem, up to 92rem on tall screens so a project card fills the height. Above 1920px wide the root font size grows with the screen, so use rem, not px, for text.
+- Removed: the "Available" line, the second and third intro paragraphs, and the SimpleResults card.
+- Home page: from the owner's drawing (`SimpleHome.tsx`). Info (no card) and the map stay fixed on the left. On the right: the
+  projects slider, the GitHub year beside a video, then every project one after another (`SimpleProjects.tsx`: one line about it, three facts from `ProjectFacts.tsx`, a
+  picture gallery), experience, open source, stack and contact.
+- Projects slider (`ProjectSlider.tsx`): moves every 5 seconds, holds under the pointer, stops for good once someone uses it. One dot per project (`SliderDots.tsx`).
+  Device pictures are cutouts without their white background (`public/projects/cutouts`), set as `picture` in `simple.ts`.
+- Project cards stack like in the classic UI (`CardStack.tsx`): a card pins, the next one slides over it while it shrinks and fades.
+  Reduced motion or a card taller than the screen turns this off. 
+  Their pictures (`ShotGallery.tsx`, also in the case study) are picked from small ones below; the picked one grows out of its small picture as a circle.
+- Screens (`public/projects/shots`, listed as `shots` in `simple.ts`) are all 1600x1000, made from `public/projects/images`.
+- Case study (`SimpleProject.tsx`): facts fixed on the left, the story on the right. `lib/case-study.ts` splits the text in `data.ts`.
+- Map (`MapBox.tsx`): our own drawing of Islamabad's sector grid, so no map service sees the visitors. It opens Google Maps
+  on a click, and `MapClock.tsx` compares the time there with the visitor's.
+- Video (`VideoBox.tsx`): set `SIMPLE_VIDEO` in `simple.ts`. Until then it shows a reel of project screens.
+- The classic UI's falling dots (`ParticleBackground`) run behind the page as snow, except in the admin: bigger and brighter here, and kept (half of them) in lite mode.
+- Wheel scrolling glides with Lenis like in the classic UI (`SmoothWheel.tsx`), except in the admin, on weak devices and with reduced motion.
+- Let's talk (`SimpleContact.tsx`, `ContactLetter.tsx`): the visitor picks what they need (`CONTACT_NEEDS` in `simple.ts`) and the email starts itself. Nothing is sent from the site.
+- `Toolbar.tsx`: the sections (icon and label) and the theme switch. It floats at the bottom: on the left under the map on wide screens, in the middle with an email button on smaller ones. Resume is a button in the info above.
+- The resume opens (and "Home" goes back) as a circle growing out of the link, like the theme switch (`RevealLink.tsx`, `lib/reveal.ts`).
+- Pages without the toolbar (resume, privacy) have the theme switch top right. Colours change at once, without a fade, inside the growing circle.
+- `CookiePopup.tsx` (both UIs) asks once. `analytics/Tracking.tsx` loads the visit stats, Google Analytics and Hotjar only after Accept (`lib/consent.ts`).
+- "See old UI" / "See new UI" swap the UI in place under the same circle on the home page (`UiSwitch.tsx`), without the loading screen. A theme button sits beside it in the bottom-left corner.
+- Soft dots fade out from the top edge behind the left column, like marclou.com (`TopDots.tsx`).
+- The simple UI opens with a signature that writes itself (`SignatureIntro.tsx`, strokes in `src/content/signature.ts`), on every open or refresh; the classic UI keeps `<Preloader />`.
+- Text font of the simple UI: Geist. The Roboto Flex file in `src/fonts` has one weight only.

@@ -5,6 +5,7 @@ import { EVENT_LABELS, type EventName } from '@/lib/analytics-events';
 import { adminConfigured, isAdmin } from '@/lib/server/admin-auth';
 import { dbConfigured, prisma } from '@/lib/server/db';
 import { approveNote, deleteNote, hideNote, logout } from './actions';
+import { getDefaultUi } from '@/lib/server/ui-mode';
 import { isNoteColor, NOTE_COLORS } from '@/lib/notes';
 import {
     LinkBuilder,
@@ -14,6 +15,7 @@ import {
     Toolbar,
     type TabValue,
 } from './DashboardControls';
+import DefaultUiForm from './DefaultUiForm';
 import LoginForm from './LoginForm';
 import { RANGES, type RangeValue } from './ranges';
 import {
@@ -495,6 +497,7 @@ const DashboardFrame = ({
         { value: 'traffic', label: 'Traffic' },
         { value: 'links', label: 'Links' },
         { value: 'notes', label: 'Notes', badge: pendingCount },
+        { value: 'site', label: 'Site' },
     ];
 
     return (
@@ -521,11 +524,11 @@ const DashboardFrame = ({
             </header>
 
             {/* Tabs stick just below the site nav while you scroll. */}
-            <div className="sticky top-[72px] z-30 -mx-4 mt-6 border-b border-border/60 bg-background/90 px-4 backdrop-blur-md sm:-mx-6 sm:px-6">
+            <div className="sticky top-[72px] z-30 [html[data-ui=simple]_&]:top-0 -mx-4 mt-6 border-b border-border/60 bg-background/90 px-4 backdrop-blur-md sm:-mx-6 sm:px-6">
                 <TabNav tabs={TABS} current={tab} />
             </div>
 
-            {tab !== 'notes' && (
+            {tab !== 'notes' && tab !== 'site' && (
                 <div className="mt-5">
                     <Toolbar range={range} generatedAt={Date.now()} />
                 </div>
@@ -1040,7 +1043,18 @@ const NoteGrid = ({ notes, columns = 'md:grid-cols-2 lg:grid-cols-3' }: { notes:
     </ul>
 );
 
-const TAB_VALUES: TabValue[] = ['overview', 'people', 'traffic', 'links', 'notes'];
+// ----------------------------------------------------------------- Site
+
+const SiteTab = async () => (
+    <Panel title="Default UI" className="max-w-2xl">
+        <p className="mb-4 text-sm text-muted-foreground">
+            What a new visitor sees first. Anyone who picked a UI with the button keeps their choice.
+        </p>
+        <DefaultUiForm current={await getDefaultUi()} />
+    </Panel>
+);
+
+const TAB_VALUES: TabValue[] = ['overview', 'people', 'traffic', 'links', 'notes', 'site'];
 
 export default async function AdminPage({
     searchParams,
@@ -1080,7 +1094,9 @@ export default async function AdminPage({
                     ? LinksTab({ range })
                     : tab === 'notes'
                       ? NotesTab()
-                      : OverviewTab({ range }),
+                      : tab === 'site'
+                        ? SiteTab()
+                        : OverviewTab({ range }),
             loadFrame(),
         ]);
         return <DashboardFrame range={range} tab={tab} {...frame}>{body}</DashboardFrame>;

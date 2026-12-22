@@ -22,11 +22,20 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 const STORAGE_KEY = 'theme';
 
-/** Writes the theme onto <html> at once (CSS variables key off data-theme). */
+/**
+ * Writes the theme onto <html> at once (CSS variables key off data-theme).
+ * Colour fades are off meanwhile: they left the page half dark and half light
+ * inside the growing circle.
+ */
 const applyTheme = (next: Theme) => {
     const root = document.documentElement;
+    root.setAttribute('data-theme-switching', '');
     root.setAttribute('data-theme', next);
     root.style.colorScheme = next;
+    // Reading the layout makes the browser take on the new colours now,
+    // before the fades come back.
+    void document.body.offsetHeight;
+    root.removeAttribute('data-theme-switching');
 };
 
 /**

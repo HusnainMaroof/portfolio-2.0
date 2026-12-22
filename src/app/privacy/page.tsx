@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 // Reads the opt-out cookie, so the button shows the right state.
 export const dynamic = 'force-dynamic';
 
-const UPDATED = '30 November 2026';
+const UPDATED = '22 December 2026';
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
     <section className="border-t border-border/50 py-8 md:py-10">
@@ -37,8 +37,9 @@ export default async function PrivacyPage() {
                 <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
                     This is a personal portfolio. It counts visits so I can see
                     what people read and whether my links reach the right
-                    people. It never asks for your name or email, and nothing
-                    is sold or shared for advertising.
+                    people. It only does so if you accept cookies. It never asks
+                    for your name or email, and nothing is sold or shared for
+                    advertising.
                 </p>
                 <p className="mt-3 text-xs uppercase tracking-[0.16em] text-muted-foreground">
                     Last updated {UPDATED}
@@ -46,6 +47,7 @@ export default async function PrivacyPage() {
 
                 <div className="mt-12">
                     <Section title="What is recorded">
+                        <p>Nothing about your visit is recorded until you press Accept. After that:</p>
                         <ul>
                             <li>The pages you open, how long each was on screen and how far you scrolled.</li>
                             <li>Links you click on the site, such as email, LinkedIn, GitHub, the resume or a project.</li>
@@ -73,14 +75,16 @@ export default async function PrivacyPage() {
 
                     <Section title="Cookies">
                         <ul>
-                            <li><code>vid</code>: a random ID that tells a returning browser apart from a new one. Kept for a year.</li>
+                            <li><code>consent</code>: remembers whether you accepted or declined. Kept for a year.</li>
+                            <li><code>vid</code>: a random ID that tells a returning browser apart from a new one. Set once you accept, or if you leave a note or a rating. Kept for a year.</li>
                             <li><code>vsrc</code>: set only if you arrived through a tagged link, so a later visit keeps that tag. Kept for 90 days.</li>
                             <li><code>notrack</code>: set if you turn tracking off below. Kept for two years.</li>
+                            <li><code>ui</code>: remembers which version of the site you picked, old or new. Kept for a year.</li>
                         </ul>
                         <p>
-                            The site also uses Google Analytics and Hotjar, which set their own cookies under
-                            their own policies, and Vercel BotID, which checks that a visit comes from a real
-                            browser and not a bot.
+                            If you accept, the site also uses Google Analytics and Hotjar, which set their own
+                            cookies under their own policies. Vercel BotID, which checks that a visit comes from
+                            a real browser and not a bot, runs either way.
                         </p>
                     </Section>
 
@@ -93,9 +97,8 @@ export default async function PrivacyPage() {
 
                     <Section title="Turn it off">
                         <p>
-                            This switch stops this site&apos;s own visit tracking in this browser. It does not
-                            affect Google Analytics or Hotjar; your browser&apos;s privacy settings or a content
-                            blocker can stop those.
+                            This switch stops all visit tracking in this browser: this site&apos;s own, Google
+                            Analytics and Hotjar. You can change your mind at any time.
                         </p>
                         <OptOutButton initialOptOut={optedOut} />
                     </Section>

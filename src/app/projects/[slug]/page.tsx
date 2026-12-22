@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import ProjectDetails from './_components/ProjectDetails';
+import SimpleProject from '@/components/simple/SimpleProject';
 import { PROJECTS } from '@/lib/data';
+import { getUiMode } from '@/lib/server/ui-mode';
 import { Metadata } from 'next';
 
 export const generateStaticParams = async () => {
@@ -79,6 +81,8 @@ const Page = async ({ params }: { params: Promise<{ slug: string }> }) => {
         return notFound();
     }
 
+    const ui = await getUiMode();
+
     /* Structured data: a factual CreativeWork for the project plus a
      * breadcrumb. Only claims present in the visible case study are used. */
     const projectJsonLd = {
@@ -136,7 +140,11 @@ const Page = async ({ params }: { params: Promise<{ slug: string }> }) => {
                     ),
                 }}
             />
-            <ProjectDetails project={project} />
+            {ui === 'simple' ? (
+                <SimpleProject project={project} />
+            ) : (
+                <ProjectDetails project={project} />
+            )}
         </>
     );
 };

@@ -6,16 +6,8 @@ import gsap from 'gsap';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme, type Theme } from '@/components/ThemeProvider';
 import { SPRING_UI } from '@/lib/motion';
+import { canReveal, revealFrom } from '@/lib/reveal';
 import { cn } from '@/lib/utils';
-
-type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
-type DocumentWithTransitions = Document & {
-    startViewTransition?: (update: () => void) => ViewTransition;
-};
-
-/** The new theme spreads from the button as a growing circle. */
-const REVEAL_MS = 760;
-const REVEAL_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
 
 const ICON =
     'absolute size-[18px] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
@@ -57,52 +49,17 @@ export default function ThemeToggle({ className, size = 56 }: Props) {
 
     const toggle = () => {
         const next: Theme = toLight ? 'light' : 'dark';
-        const doc = document as DocumentWithTransitions;
         const button = ref.current;
-        const still = window.matchMedia(
-            '(prefers-reduced-motion: reduce)',
-        ).matches;
 
-        if (!doc.startViewTransition || still || !button) {
+        if (!button || !canReveal()) {
             setTheme(next);
             return;
         }
 
-        const rect = button.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        // Far enough to cover the farthest corner of the screen.
-        const radius = Math.hypot(
-            Math.max(x, window.innerWidth - x),
-            Math.max(y, window.innerHeight - y),
-        );
-
-        const transition = doc.startViewTransition(() => {
-            // Commit the new theme synchronously so the browser captures the
-            // finished page (React also runs the recolour effects of a sync
-            // render before returning).
-            flushSync(() => setTheme(next));
-        });
-
-        transition.ready
-            .then(() => {
-                document.documentElement.animate(
-                    {
-                        clipPath: [
-                            `circle(0px at ${x}px ${y}px)`,
-                            `circle(${radius}px at ${x}px ${y}px)`,
-                        ],
-                    },
-                    {
-                        duration: REVEAL_MS,
-                        easing: REVEAL_EASE,
-                        pseudoElement: '::view-transition-new(root)',
-                    },
-                );
-            })
-            // A skipped transition (e.g. the tab went to the background)
-            // still applied the theme; nothing to animate.
-            .catch(() => {});
+        // Commit the new theme synchronously so the browser captures the
+        // finished page (React also runs the recolour effects of a sync
+        // render before returning).
+        revealFrom(button, () => flushSync(() => setTheme(next)));
     };
 
     return (

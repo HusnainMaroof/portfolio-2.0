@@ -149,3 +149,10 @@ model Note {
   @@index([ipHash])
   @@index([visitorId])
 }
+
+/// One site-wide setting set in /admin, e.g. "default_ui" = "simple".
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

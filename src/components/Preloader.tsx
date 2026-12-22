@@ -2,7 +2,7 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { useLenis } from 'lenis/react';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { INTRO_SEEN_KEY } from '@/lib/preloader';
 
 gsap.registerPlugin(useGSAP);
@@ -16,7 +16,7 @@ const NAME_IN_MS = 80 + 12 * 50 + 200;
  */
 const HOLD_S = 0.6;
 
-const Preloader = () => {
+const Curtain = () => {
     const preloaderRef = useRef<HTMLDivElement>(null);
     // Scrolling is locked while the loader covers the page: scrolling under it
     // showed its bars and the name over the projects. Lenis is undefined on
@@ -142,6 +142,16 @@ const Preloader = () => {
             </p>
         </div>
     );
+};
+
+/** The loading screen. Switching UI mounts it again, when there is nothing left to load. */
+const Preloader = () => {
+    const [played] = useState(
+        () =>
+            typeof document !== 'undefined' &&
+            document.documentElement.dataset.preloaderStage === 'done',
+    );
+    return played ? null : <Curtain />;
 };
 
 export default Preloader;

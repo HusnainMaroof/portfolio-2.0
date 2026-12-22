@@ -4,6 +4,7 @@ import TransitionLink from '@/components/TransitionLink';
 import LiveCounter from '@/components/analytics/LiveCounter';
 import RatingStars from '@/components/analytics/RatingStars';
 import NotesWall from '@/components/notes/NotesWall';
+import UiSwitch from '@/components/UiSwitch';
 import { EASE, MOTION_OK, revealOnEnter } from '@/lib/motion';
 import BoldHoverText from '@/components/HoverText';
 import { useTheme } from '@/components/ThemeProvider';
@@ -181,6 +182,7 @@ const Footer = () => {
                             </TransitionLink>
                         </span>
                         <LiveCounter />
+                        <UiSwitch to="simple" className="mt-2 md:hidden" />
                     </div>
 
                     <a

@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { isUiMode } from '@/lib/ui-mode';
 import {
     ADMIN_COOKIE,
     createSessionValue,
@@ -86,4 +87,42 @@ export async function hideNote(formData: FormData) {
 
 export async function deleteNote(formData: FormData) {
     await moderate(formData, 'delete');
+}
+
+export interface UiSettingState {
+    status: 'idle' | 'saved' | 'error';
+    message: string | null;
+}
+
+/** Sets the UI new visitors see. Public endpoint like the rest: checks the session first. */
+export async function setDefaultUi(
+    previous: UiSettingState,
+    formData: FormData,
+): Promise<UiSettingState> {
+    const { isAdmin } = await import('@/lib/server/admin-auth');
+    if (!(await isAdmin())) {
+        return { status: 'error', message: 'Your session has ended. Sign in again.' };
+    }
+
+    const ui = formData.get('ui');
+    if (!isUiMode(ui)) return { status: 'error', message: 'Pick one of the two UIs.' };
+
+    try {
+        const { saveDefaultUi } = await import('@/lib/server/ui-mode');
+        await saveDefaultUi(ui);
+    } catch (error) {
+        console.error('[admin] saving the default UI failed:', error);
+        return {
+            status: 'error',
+            message:
+                'Could not save. If the SiteSetting table does not exist yet, create it once with pnpm db:push.',
+        };
+    }
+
+    const { revalidatePath } = await import('next/cache');
+    revalidatePath('/', 'layout');
+    return {
+        status: 'saved',
+        message: `Saved. New visitors now see the ${ui === 'simple' ? 'new' : 'old'} UI.`,
+    };
 }
