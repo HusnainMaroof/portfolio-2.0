@@ -235,7 +235,7 @@ export function ModerateButton({
     );
 }
 
-export type TabValue = 'overview' | 'people' | 'traffic' | 'links' | 'notes';
+export type TabValue = 'overview' | 'people' | 'traffic' | 'links' | 'notes' | 'site';
 
 /**
  * The dashboard's main tabs. Switching runs in a transition: the current tab

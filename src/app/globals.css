@@ -399,8 +399,8 @@ html[data-theme='light'] #avatar-assistant-panel {
 }
 
 /* ---------------------------------------------------------------------------
-   Theme switch: the new theme is revealed as a circle growing out of the
-   toggle (ThemeToggle drives the clip-path). The browser's default
+   Theme switch and RevealLink: the new look or page is revealed as a circle
+   growing out of the button (lib/reveal.ts drives the clip-path). The browser's default
    cross-fade is turned off so only the circle moves.
    ------------------------------------------------------------------------- */
 ::view-transition-old(root),
@@ -411,6 +411,14 @@ html[data-theme='light'] #avatar-assistant-panel {
 
 ::view-transition-new(root) {
     z-index: 2;
+}
+
+/* Set by ThemeProvider for the moment the colours change. */
+html[data-theme-switching],
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+    transition: none !important;
 }
 
 /* Printing (the resume's "Save as PDF"): white paper, page content only. The
@@ -525,12 +533,106 @@ html[data-returning] .name-text {
     }
 }
 
+/* ---- Signature intro (simple UI, SignatureIntro.tsx) -----------------------
+   Plays each time the site is opened or refreshed: the pen strokes draw themselves, the
+   cover fades, and the name on the page (.intro-rise) comes up. */
+.signature-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    gap: 0;
+    background: hsl(var(--background));
+    animation: signature-out 400ms ease-out 2.2s forwards;
+}
+
+html[data-preloader-stage='done'] .signature-intro {
+    display: none;
+}
+
+.signature-intro path {
+    fill: none;
+    stroke: hsl(var(--foreground));
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1 1.1;
+    stroke-dashoffset: 1;
+    /* Round line ends show as a dot before their stroke starts. */
+    opacity: 0;
+    animation:
+        signature-draw var(--time) cubic-bezier(0.45, 0.1, 0.55, 0.95) var(--at) forwards,
+        signature-show 1ms linear var(--at) forwards;
+}
+
+.signature-intro path.stroke-primary {
+    stroke: hsl(var(--primary));
+}
+
+html:not([data-preloader-stage='done']) .intro-rise {
+    animation: intro-rise 600ms cubic-bezier(0.23, 1, 0.32, 1) 2.35s backwards;
+}
+
+@keyframes signature-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes signature-show {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes signature-out {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@keyframes intro-rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.6em);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .signature-intro {
+        display: none;
+    }
+
+    html .intro-rise {
+        animation: none !important;
+    }
+}
+
+/* The reel in the simple UI's video box: two copies, moved up by one. */
+.reel {
+    animation: reel 45s linear infinite;
+}
+
+@keyframes reel {
+    to {
+        transform: translateY(-50%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reel {
+        animation: none;
+    }
+}
+
 /* ---- Background dots (ParticleBackground) --------------------------------
    Pure CSS, transform and opacity only, so the GPU runs them. */
 @keyframes particle-fall {
     from {
         transform: translateY(0);
-        opacity: var(--o, 0.5);
+        opacity: max(var(--o, 0.5), var(--o-min, 0));
     }
     to {
         transform: translateY(100vh);
@@ -539,7 +641,7 @@ html[data-returning] .name-text {
 }
 
 .particle-dot {
-    opacity: var(--o, 0.5);
+    opacity: max(var(--o, 0.5), var(--o-min, 0));
     animation: particle-fall linear infinite;
     will-change: transform, opacity;
 }
@@ -571,3 +673,24 @@ html[data-lite] *::after {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
+
+/* Simple UI: its own text font, no page-change wipe. */
+html[data-ui='simple'] { --font-roboto-flex: var(--font-simple), 'Segoe UI', Arial, sans-serif; }
+html[data-ui='simple'] .page-transition { display: none; }
+/* Big monitors: text and boxes grow with the screen (16px up to 1920px wide,
+   about 21px at 2560px), so the page does not sit small in a corner of it.
+   --page is the width of the content: 77.5rem, wider on tall screens, where it
+   is as wide as a project card needs to be to fill the height.
+   --side is the space left and right: 2rem on small laptops, 180px from about
+   1360px, then whatever centres the page. */
+html[data-ui='simple'] {
+    font-size: clamp(100%, min(100vw / 120, 100svh / 60), 162.5%);
+    --page: max(77.5rem, min(92rem, 160svh - 8rem));
+    --side: clamp(2rem, calc((100vw - 1024px) * 0.44 + 2rem), max(180px, calc((100vw - var(--page)) / 2)));
+}
+/* Its snow is easier to see, and stays in lite mode with half the flakes: the
+   old UI turns lite on for the whole visit, and this page has little to draw. */
+html[data-ui='simple'] .particle-dot { --o-min: 0.45; scale: 1.4; }
+html[data-ui='simple'][data-lite] .particle-field { display: block; }
+html[data-ui='simple'][data-lite] .particle-dot:nth-child(2n) { display: none; }
+html[data-ui='simple'] :is(section, footer)[id] { scroll-margin-top: 24px; }

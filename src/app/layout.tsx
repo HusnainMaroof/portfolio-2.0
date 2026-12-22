@@ -1,21 +1,26 @@
 import type { Metadata } from 'next';
-import { Anton, Fraunces, Instrument_Serif } from 'next/font/google';
+import { Anton, Fraunces, Geist, Instrument_Serif } from 'next/font/google';
 import localFont from 'next/font/local';
 import 'lenis/dist/lenis.css';
 import './globals.css';
 import SmoothScroll from '@/components/SmoothScroll';
 import SocialsLink from '@/components/SocialsLink';
-import VisitTracker from '@/components/analytics/VisitTracker';
+import Tracking from '@/components/analytics/Tracking';
+import CookiePopup from '@/components/CookiePopup';
 import HideOnAdmin from '@/components/HideOnAdmin';
 import ParticleBackground from '@/components/ParticleBackground';
 // import Navbar from '@/components/Navbar';
 import AvatarInteractions from '@/components/AvatarInteractions';
 import Preloader from '../components/Preloader';
 import StickyEmail from './_components/StickyEmail';
-import Script from 'next/script';
 import { THEME_BOOT_SCRIPT, ThemeProvider } from '@/components/ThemeProvider';
 import Footer from '@/components/Footer';
 import SiteNav from '@/components/SiteNav';
+import ClassicUiSwitch from '@/components/ClassicUiSwitch';
+import SimpleHomeLink from '@/components/SimpleHomeLink';
+import SignatureIntro from '@/components/simple/SignatureIntro';
+import SmoothWheel from '@/components/simple/SmoothWheel';
+import { getUiMode } from '@/lib/server/ui-mode';
 import { BotIdClient } from 'botid/client';
 import { PROJECTS } from '@/lib/data';
 import { PRELOADER_BOOT_SCRIPT } from '@/lib/preloader';
@@ -123,6 +128,13 @@ const robotoFlex = localFont({
     variable: '--font-roboto-flex-face',
     display: 'swap',
 });
+// The simple UI's text font. The Roboto Flex file above holds one weight only,
+// so bold text can't show in it.
+const geist = Geist({
+    subsets: ['latin'],
+    variable: '--font-simple',
+    display: 'swap',
+});
 const instrumentSerif = Instrument_Serif({
     subsets: ['latin'],
     weight: '400',
@@ -198,17 +210,20 @@ const PERSON_JSON_LD = {
     ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
     children,
 }: Readonly<{
     children: React.ReactNode;
 }>) {
+    const ui = await getUiMode();
+
     return (
         // suppressHydrationWarning: the theme boot script below sets
         // data-theme on <html> before React hydrates.
         <html
             lang="en"
-            className={`${fraunces.variable} ${instrumentSerif.variable} ${anton.variable} ${robotoFlex.variable}`}
+            className={`${fraunces.variable} ${instrumentSerif.variable} ${anton.variable} ${robotoFlex.variable} ${geist.variable}`}
+            data-ui={ui}
             suppressHydrationWarning
         >
             <head>
@@ -224,45 +239,43 @@ export default function RootLayout({
                 <script dangerouslySetInnerHTML={{ __html: LITE_BOOT_SCRIPT }} />
                 <BotIdClient protect={BOT_PROTECTED} />
             </head>
-            {/* Google Analytics after the page and its own scripts
-                (lazyOnload), so it never competes with the first load. GA4
-                records page changes in the app on its own. */}
-            <Script
-                src="https://www.googletagmanager.com/gtag/js?id=G-MHLY1LNGY5"
-                strategy="lazyOnload"
-            />
-            <Script id="google-analytics" strategy="lazyOnload">
-                {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-MHLY1LNGY5');`}
-            </Script>
-            {/* lazyOnload: after the page and its own scripts, so the
-                recorder never competes with the first load. */}
-            <Script id="hotjar" strategy="lazyOnload">
-                {`(function(h,o,t,j,a,r){
-                h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};
-                h._hjSettings={hjid:6380611,hjsv:6};
-                a=o.getElementsByTagName('head')[0];
-                r=o.createElement('script');r.async=1;
-                r.src=t+h._hjSettings.hjid+j+h._hjSettings.hjsv;
-                a.appendChild(r);
-            })(window,document,'https://static.hotjar.com/c/hotjar-','.js?sv=');`}
-            </Script>
             <body className="antialiased">
                 <ThemeProvider>
-                    <SmoothScroll>
-                        <SiteNav />
-                        <main>{children}</main>
-                        <Footer />
+                    {ui === 'simple' ? (
+                        <>
+                            <SimpleHomeLink />
+                            <HideOnAdmin>
+                                <ParticleBackground />
+                            </HideOnAdmin>
+                            {/* Above the falling dots. */}
+                            <main className="relative z-[1]">{children}</main>
+                            <HideOnAdmin>
+                                <SmoothWheel />
+                                <SignatureIntro />
+                            </HideOnAdmin>
+                        </>
+                    ) : (
+                        <SmoothScroll>
+                            <SiteNav />
+                            <main>{children}</main>
+                            <Footer />
 
-                        <VisitTracker liveHosts={LIVE_HOSTS} />
-                        <PerfMode />
-                        <HideOnAdmin>
-                            <SocialsLink />
-                            <AvatarInteractions />
-                        </HideOnAdmin>
-                        <Preloader />
-                        <ParticleBackground />
-                        <StickyEmail />
-                    </SmoothScroll>
+                            <PerfMode />
+                            <HideOnAdmin>
+                                <SocialsLink />
+                                <AvatarInteractions />
+                            </HideOnAdmin>
+                            <Preloader />
+                            <ParticleBackground />
+                            <StickyEmail />
+                            <ClassicUiSwitch />
+                        </SmoothScroll>
+                    )}
+
+                    <HideOnAdmin>
+                        <Tracking liveHosts={LIVE_HOSTS} />
+                        <CookiePopup />
+                    </HideOnAdmin>
 
                     <script
                         type="application/ld+json"

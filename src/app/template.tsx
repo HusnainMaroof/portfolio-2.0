@@ -16,8 +16,14 @@ export default function Template({ children }: { children: React.ReactNode }) {
             // First load of the site: the preloader is the entrance. Playing
             // this page-change wipe too showed a green flash and a sliding
             // panel through the lifting curtain. Just get the covers out of
-            // the way; the wipe is for moving between pages.
-            if (document.documentElement.dataset.preloaderStage !== 'done') {
+            // the way; the wipe is for moving between pages. The simple UI
+            // has no wipe at all, and switching UI brings its own animation.
+            const { ui, preloaderStage, uiSwitching } = document.documentElement.dataset;
+            if (
+                ui === 'simple' ||
+                preloaderStage !== 'done' ||
+                uiSwitching !== undefined
+            ) {
                 gsap.set('.page-transition', { yPercent: -100 });
                 gsap.set('.page-transition--inner', { yPercent: -100, y: 0 });
                 return;

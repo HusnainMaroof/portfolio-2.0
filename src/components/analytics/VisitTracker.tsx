@@ -10,13 +10,24 @@ const HEARTBEAT_MS = 60_000;
 const SOURCE_KEY = 'visit-source';
 
 /**
+ * The address the visitor landed on. Tracking starts only once they accept
+ * cookies, which may be a few pages later, when its tag is gone from the URL.
+ */
+const LANDING_SEARCH =
+    typeof window === 'undefined' ? '' : window.location.search;
+
+const tagIn = (params: URLSearchParams) =>
+    params.get('ref') ?? params.get('utm_source');
+
+/**
  * Tracking-link tag: a link like husnain.cc/?ref=acme tells the dashboard
  * who it was sent to. Read once from the landing URL, kept for the rest of
  * the visit, and removed from the address bar so a copied link stays clean.
  */
 const readSource = () => {
     const url = new URL(window.location.href);
-    const tag = url.searchParams.get('ref') ?? url.searchParams.get('utm_source');
+    const tag =
+        tagIn(url.searchParams) ?? tagIn(new URLSearchParams(LANDING_SEARCH));
 
     if (tag) {
         const clean = tag.trim().slice(0, 60);
