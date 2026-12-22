@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import {
     GENERAL_INFO,
+    MERGED_COUNT,
     MY_EXPERIENCE,
     MY_STACK,
     OPEN_SOURCE,
@@ -8,7 +9,7 @@ import {
 } from '@/lib/data';
 import { HERO } from '@/content/hero';
 import { getShortDescription } from '@/lib/projects';
-import PrintButton from './PrintButton';
+import { pill } from '@/lib/pill';
 
 export const metadata: Metadata = {
     title: 'Resume',
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 const ABOUT = [
     'Full-stack engineer with 3 years of paid work and 22+ apps delivered. I ship TypeScript products end to end: React and Next.js on the front, Node.js, NestJS, Express and PostgreSQL behind them.',
     'Two years on money products at Paymit (UK international transfers) and TangoPay (payments), where amounts must be right and customer data is sensitive: I cut transfer API time by over 20% and shipped a mobile app rated 4.6 on the App Store. Now the only engineer behind Crispies, a London food brand with 10+ branches whose storefront, staff admin and API take 500 to 1,000 orders a day.',
-    'Merged fixes into the Moyasar payments SDK, Cezar and rea, with more in review at Paperclip and Evidence; each passed maintainer review with a regression test. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.',
+    `${MERGED_COUNT} merged open source pull requests in TensorPass AI Connect, DreamShift, the Moyasar payments SDK, Cezar and rea, and 4 more landed by maintainers at Cezar and AgentBus, with others in review. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.`,
 ];
 
 const hrefFor = (label: 'GitHub' | 'LinkedIn') =>
@@ -43,7 +44,7 @@ const SectionHeading = ({ children }: { children: string }) => (
 );
 
 const ResumePage = () => (
-    <article className="page-container max-w-[860px] pb-24 pt-36 md:pt-44 print:max-w-none print:pt-0 print:text-black">
+    <article className="page-container max-w-[min(88%,860px)] pb-24 pt-36 md:pt-44 print:max-w-none print:pt-0 print:text-black">
         <header className="flex flex-col gap-8 border-b border-border/50 pb-10 md:flex-row md:items-end md:justify-between print:border-neutral-300 print:pb-6">
             <div>
                 <h1 className="font-name text-[clamp(3rem,7vw,5.5rem)] font-normal leading-[0.9] tracking-[-0.02em]">
@@ -53,7 +54,13 @@ const ResumePage = () => (
                     Full-Stack Developer, Islamabad, Pakistan
                 </p>
             </div>
-            <PrintButton />
+            <a
+                href="/Husnain_Maroof_CV.pdf"
+                download
+                className={pill(true, 'h-11 px-6 text-sm font-medium print:hidden')}
+            >
+                Download CV
+            </a>
         </header>
 
         <ul className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border/50 py-6 text-sm print:border-neutral-300 print:py-3">

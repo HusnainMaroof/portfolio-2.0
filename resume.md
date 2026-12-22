@@ -17,7 +17,7 @@ Full-stack engineer with 3 years of paid work and 22+ apps delivered. I ship Typ
 
 Two years on money products at Paymit (UK international transfers) and TangoPay (payments), where amounts must be right and customer data is sensitive: I cut transfer API time by over 20% and shipped a mobile app rated 4.6 on the App Store. Now the only engineer behind Crispies, a London food brand with 10+ branches whose storefront, staff admin and API take 500 to 1,000 orders a day.
 
-Merged fixes into the Moyasar payments SDK, Cezar and rea, with more in review at Paperclip and Evidence; each passed maintainer review with a regression test. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.
+13 merged open source pull requests in TensorPass AI Connect, DreamShift, the Moyasar payments SDK, Cezar and rea, and 4 more landed by maintainers at Cezar and AgentBus, with others in review. I work with Claude Code every day and built Smurf, which runs AI coding agents in parallel and checks their work before it is accepted.
 
 ---
 
@@ -35,9 +35,11 @@ The highlights for each role live in `src/lib/data.ts` (MY_EXPERIENCE) and show 
 
 ## Open Source
 
-**Merged:** Moyasar React Native SDK (PR 49), Cezar (PR 1952, 3 more in review), rea (PR 9393), ContextGit (PR 7)
+**Merged:** TensorPass AI Connect (PRs 643, 650, 652 and 694), DreamShift (PRs 5950, 5975, 6004, 6269, 6309 and 6318), Moyasar React Native SDK (PR 49), Cezar (PR 1952), rea (PR 9393)
 
-**In review:** Paperclip (PR 20633), Evidence (PRs 3381 and 3382), Salla theme (PR 100), Zid vitrin CLI (PR 12), Quran.com (PR 3366), TensorPass AI Connect (PRs 643, 650 and 652)
+**Landed through maintainers:** Cezar (PRs 1961, 1965 and 1989), AgentBus (PR 537)
+
+**In review:** TensorPass AI Connect (PR 809), DreamShift (PR 5999), AgentBus (PRs 535, 563 and 582), Evidence (PRs 3381 and 3382), Salla theme (PR 100), Zid vitrin CLI (PR 12), Imagine SDK (JS PRs 10 and 11, Python PRs 12 and 13)
 
 **Built:** Smurf (creator), RepoSpine (co-developer), Warden (co-founder)
 

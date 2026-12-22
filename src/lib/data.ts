@@ -612,13 +612,36 @@ export const OPEN_SOURCE: {
     status: string;
     summary: string;
     group: OpenSourceGroup;
+    /** Pull requests merged there; the total shows on the site. */
+    merged?: number;
 }[] = [
+    {
+        project: 'TensorPass AI Connect',
+        repo: 'tensorpass/aiconnect',
+        href: 'https://github.com/tensorpass/aiconnect/pulls?q=is%3Apr+author%3AHusnainMaroof',
+        status: '4 merged, 1 in review',
+        group: 'merged',
+        merged: 4,
+        summary:
+            'Fixed a blank page at checkout inside Android apps, released the microphone when the chat closes during dictation, and corrected how file types and OpenAPI parameters are read.',
+    },
+    {
+        project: 'DreamShift',
+        repo: 'dreamshiftdev/dreamshift',
+        href: 'https://github.com/dreamshiftdev/dreamshift/pulls?q=is%3Apr+author%3AHusnainMaroof',
+        status: '6 merged, 1 in review',
+        group: 'merged',
+        merged: 6,
+        summary:
+            'Fixed undo losing steps and side chats, to-dos that never started after their blocker was deleted, and agent task actions that skipped their own permission check.',
+    },
     {
         project: 'Moyasar React Native SDK',
         repo: 'moyasar/moyasar-react-native',
         href: 'https://github.com/moyasar/moyasar-react-native/pull/49',
         status: 'Merged',
         group: 'merged',
+        merged: 1,
         summary:
             'The pay buttons kept showing the first amount after it changed ($10.00 shown while $15.00 was charged). Fixed it and added the first view tests in the repo.',
     },
@@ -626,10 +649,20 @@ export const OPEN_SOURCE: {
         project: 'Cezar',
         repo: 'open-mercato/cezar',
         href: 'https://github.com/open-mercato/cezar/pull/1952',
-        status: '1 merged, 3 in review',
+        status: '1 merged, 3 landed by maintainers',
+        group: 'merged',
+        merged: 1,
+        summary:
+            'Fixed a crash that took down the workflow Graph tab when several outcomes led to the same node. Fixes for cancelled runs and agent time landed through the maintainers’ own pull requests.',
+    },
+    {
+        project: 'AgentBus',
+        repo: 'StaysUp/agentbus',
+        href: 'https://github.com/StaysUp/agentbus/pulls?q=is%3Apr+author%3AHusnainMaroof',
+        status: '1 landed by maintainers, 3 in review',
         group: 'merged',
         summary:
-            'Fixed a crash that took down the workflow Graph tab when several outcomes led to the same node, with a fallback layout so it can never break the page.',
+            'Added prices for every Anthropic model on sale, so the cost cap counts them all. In review: a fix that stops sign-in files leaking into agent sessions.',
     },
     {
         project: 'rea',
@@ -637,26 +670,9 @@ export const OPEN_SOURCE: {
         href: 'https://github.com/morluto/rea/pull/9393',
         status: 'Merged',
         group: 'merged',
+        merged: 1,
         summary:
             'Made Windows file paths consistent across the CLI and the MCP server, and added the Windows test to CI.',
-    },
-    {
-        project: 'ContextGit',
-        repo: 'Prof-bilal/ContextGit',
-        href: 'https://github.com/Prof-bilal/ContextGit/pull/7',
-        status: 'Merged',
-        group: 'merged',
-        summary:
-            'Moved the desktop AI agent workbench into the browser: live terminals over WebSockets, a project file bridge and speech input.',
-    },
-    {
-        project: 'Paperclip',
-        repo: 'paperclipai/paperclip',
-        href: 'https://github.com/paperclipai/paperclip/pull/20633',
-        status: 'In review',
-        group: 'review',
-        summary:
-            'The API now rejects review steps that name an agent that does not exist with a clear 422, instead of letting the issue stall later.',
     },
     {
         project: 'Evidence',
@@ -686,13 +702,13 @@ export const OPEN_SOURCE: {
             'Fixed a regex that hung the CLI at 100% CPU on bad input (exponential backtracking) with a one-line change.',
     },
     {
-        project: 'Quran.com',
-        repo: 'quran/quran.com-frontend-next',
-        href: 'https://github.com/quran/quran.com-frontend-next/pull/3366',
-        status: 'In review',
+        project: 'Imagine SDK',
+        repo: 'Vyro-ai/imagine-sdk-js',
+        href: 'https://github.com/Vyro-ai/imagine-sdk-js/pulls?q=is%3Apr+author%3AHusnainMaroof',
+        status: '4 pull requests in review',
         group: 'review',
         summary:
-            'The Continue Reading button at the end of the last surah now goes back to Al-Fatiha, with unit tests.',
+            'Fixes for the JavaScript and Python SDKs: the package loads in Next.js 14, and failed responses return a clear error instead of crashing.',
     },
     {
         project: 'Smurf',
@@ -722,3 +738,9 @@ export const OPEN_SOURCE: {
             'Open source fail-closed sandbox for MCP servers, limited to allowed files, hosts and environment variables.',
     },
 ];
+
+/** Merged pull requests across all projects. */
+export const MERGED_COUNT = OPEN_SOURCE.reduce(
+    (total, item) => total + (item.merged ?? 0),
+    0,
+);
